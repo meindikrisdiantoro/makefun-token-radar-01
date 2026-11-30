@@ -1,7 +1,8 @@
 // Token Radar: a working token-radar-01 entry (Node 22, standard library only).
 //
-// The program reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), scores
-// every pre-token protocol with the model in lib/model.ts, writes the ranked board to
+// The program reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), fits its
+// own value model from the snapshot's live-token peers and tests the fit held-out twice
+// (lib/model.ts), scores every rankable pre-token protocol, writes the ranked board to
 // /output/board.json, and copies this repository's dashboard/ and screenshots/ to /output. Last, it
 // writes /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
 //
@@ -42,10 +43,14 @@ if (!existsSync(inputFile)) {
 const out = arg('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 
 const snapshot = parseSnapshot(readFileSync(inputFile, 'utf8'));
-const { board, radar } = buildRadar(snapshot);
+const { board, radar, fit } = buildRadar(snapshot);
 const issue = boardIssue(board, snapshot);
 if (issue !== null) {
   process.stderr.write(`token radar: the model wrote a board the gate refuses: ${issue}\n`);
+  process.exit(1);
+}
+if (radar.total_accounted !== snapshot.protocols.length) {
+  process.stderr.write(`token radar: accounted for ${radar.total_accounted} of ${snapshot.protocols.length} protocols: the board must account for every one\n`);
   process.exit(1);
 }
 
@@ -115,10 +120,21 @@ if (readFileSync(join(out, 'data.js'), 'utf8') !== dataScript(radar)) {
 }
 
 // The dossier is written last: the scorer rebuilds it from this /output and compares bytes.
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
+// Rebuild it in memory and refuse to hand in a dossier that is not byte-for-byte the rebuild.
+const dossierPath = join(out, 'dossier.json');
+const dossierWritten = buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } });
+writeFileSync(dossierPath, dossierWritten);
+if (!readFileSync(dossierPath).equals(Buffer.from(buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } })))) {
+  process.stderr.write('token radar: dossier.json on disk is not the dossier the library rebuilds from this output\n');
+  process.exit(1);
+}
 
+const verdicts = { Farm: 0, Marginal: 0, Skip: 0 };
+for (const r of board) verdicts[r.farm_verdict.verdict]++;
 process.stdout.write(
-  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
+  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.above_floor_size} above the floor, ${radar.live_size} live set aside, ${radar.excluded_size} set aside with reasons)\n` +
+    `token radar: model radar-3 fitted on ${fit.peers} live peers: implied = ${radar.model.base_coeff} x TVL^${radar.model.tvl_exponent} x growth x maturity; held-out mean log-RMSE fitted ${fit.fitted_mean_log_rmse} vs house ${fit.house_mean_log_rmse}\n` +
+    `token radar: farm verdicts: ${verdicts.Farm} Farm, ${verdicts.Marginal} Marginal, ${verdicts.Skip} Skip\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n` +
     `token radar: verified ${board.length} rows on disk, ${3 + shots.length} copied files byte-identical\n`,
 );

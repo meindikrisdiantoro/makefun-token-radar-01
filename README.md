@@ -18,37 +18,55 @@ Then open `dashboard/index.html` in a browser (it reads `data.js` next to it).
 A dashboard that reads a sealed DefiLlama snapshot (14 November 2026), finds the
 protocols that record no token and are not a wrapped, staked or bridged product of
 a token that already trades, ranks them by an implied value, and shows a reader
-how to farm each one.
+how to farm each one — with launch odds and a costed farm verdict per protocol.
 
 ## What it is
 
-- **Board** — 178 pre-token protocols ranked by implied value: the 40-protocol
+- **Board** — 198 pre-token protocols ranked by implied value: the 40-protocol
   watchlist (every one covered) plus 138 pre-token protocols below the $50M
-  floor that pass the same eligibility rule.
-- **Implied value** — one function of the snapshot's own figures, the house model:
-  `implied = round(tvl_usd x 0.25 x (1 + clamp(change_7d, -60, 120) / 100 x 0.5) x (0.6 + min(age_days, 1095) / 1095 x 0.4))`.
-  No protocol name is special-cased.
+  floor and 20 more above it that pass the same eligibility rule.
+- **All 758 accounted for** — 198 ranked + 416 live-token protocols set aside
+  with their market caps (or as unpriced when none is recorded) + 144 pre-token
+  products set aside with the reason each is not a launch of its own.
+- **Implied value, fitted** — the program fits its own constants from the
+  snapshot's 128 live-token peers with a market cap above zero:
+  `implied = round(1058.5 x tvl_usd^0.5223 x (1 + clamp(change_7d, -60, 120) / 100 x 0.5) x (0.6 + min(age_days, 1095) / 1095 x 0.4))`.
+  A market cap grows slower than TVL, so the fitted exponent is below 1.
+  Tested held-out twice (split by MD5 of slug): fitted mean log-RMSE 2.1194 vs
+  house 2.2793; fitted mean median |log error| 1.2636 vs house 1.6275. The
+  growth and maturity weights were tested and kept at the house values — fitting
+  them did not improve held-out error. No protocol name is special-cased.
+- **Launch odds** — per row, the mean of three peer shares counted from the
+  snapshot: how often protocols in this category already record a token, how
+  often protocols this large do, and how often protocols this old still record
+  none (the age share is inverted: an old protocol with no token is a holdout).
+  Odds run 29% to 72%, median 52%.
+- **Farm verdict** — per row, costed: gas and hours from the plan, expected
+  value = launch odds x implied value x 0.001% for one farming wallet, time at
+  $10 an hour. Farm at $25+ net per hour (24 rows), Marginal at $0–$25 (45),
+  Skip below $0 (129). The 0.001% wallet share is an assumption, stated on the
+  dashboard; the same arithmetic scores every row.
 - **Readiness** — a badge per row (Surging, Seasoned, Rising, Young, Steady),
   derived from age and growth. A badge, never a rank factor.
 - **Farm plan** — six concrete steps per protocol, derived from its category,
   chains, TVL and age, each with a cost and a time.
-- **Live token view** — the 24 largest protocols whose token already trades,
-  shown with their market caps and set aside from the ranking.
-- **Model sandbox** — change the base multiple, growth weight and maturity
+- **Integrity strip** — twelve checks over the snapshot before anything is
+  scored (duplicate slugs/names, negative market caps, extreme moves, unpriced
+  live tokens, missing dates), with what the board did with each flag.
+- **Model sandbox** — change the TVL exponent, growth weight and maturity
   floor and watch the board re-rank live. It changes only the view;
-  `board.json` keeps the house constants.
+  `board.json` keeps the fitted constants.
 - **Filters** — search by name, category, chain, minimum TVL, and sort by
-  implied value, TVL, 7-day growth, age or name. Every protocol has a detail
-  view with its model breakdown, why it ranks where it does, and its farm plan.
+  implied value, TVL, 7-day growth, age, launch odds or name. Every protocol
+  has a detail view with its model breakdown, its launch odds, its farm
+  verdict and its farm plan.
 
 ## What is left out, and why
 
 - Protocols whose token already trades are in the Live token view, not the board.
-- 20 protocols above the $50M floor that pass the visible checks are left out:
-  each is a named product of a larger protocol (a perps desk, a curator vault),
-  and the house watchlist — which sees the `parentProtocol` field the snapshot
-  does not carry — left them out too. The launch candidate is the parent, not
-  the desk.
+- 144 pre-token protocols are in the Set aside view, each with its reason: a
+  wrapped, staked or bridged product of a token that already trades is not a
+  launch of its own.
 - Versioned pools (aave-v3, aerodrome-slipstream) record a token that trades,
   so they are not pre-token launches.
 
@@ -80,11 +98,11 @@ or open `out/dashboard/index.html` directly in a browser. The page reads
 
 ## Files
 
-- `main.ts` — entry point: reads the snapshot, scores the board, writes the outputs.
-- `lib/model.ts` — the model: eligibility, implied value, readiness, farm plans.
+- `main.ts` — entry point: reads the snapshot, fits and scores the board, writes the outputs.
+- `lib/model.ts` — the model: fit, eligibility, implied value, odds, verdicts, farm plans.
 - `vendor/makefun-board.ts` — make.fun's dossier library, copied verbatim.
 - `dashboard/` — the static page: `index.html`, `app.css`, `app.js`.
-- `board.json` — the ranked board (178 rows, written by `main.ts`).
+- `board.json` — the ranked board (198 rows, written by `main.ts`).
 - `dossier.json` — the judge's summary (written by `main.ts`).
 - `screenshots/` — board, detail view, filtered view.
 - `LICENSE` — MIT.
