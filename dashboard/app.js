@@ -33,7 +33,7 @@
     var age = row.age_days === null || row.age_days === undefined ? DATA.model.unknown_age_days : row.age_days;
     var maturity = m.floor + (Math.min(Math.max(age, 0), DATA.model.maturity_days) / DATA.model.maturity_days) * DATA.model.maturity_range;
     var launch = Math.max(1, Math.round(m.coeff * Math.pow(row.tvl_usd, m.exp) * growthMult * maturity));
-    return { launch: launch, implied: Math.max(1, Math.round(launch * (row.launch_odds || 0))), growthMult: growthMult, maturityMult: maturity };
+    return { launch: launch, implied: Math.max(1, Math.round(launch * (row.launch_odds || 0))), growthMult: Math.round(growthMult * 10000) / 10000, maturityMult: Math.round(maturity * 10000) / 10000 };
   }
 
   function el(tag, attrs) {
@@ -55,72 +55,6 @@
       else node.appendChild(child);
     }
     return node;
-  }
-
-  var ACT = [
-    ['lend|cdp|collateral', 'Supply $C of USDC to {N} on {H} and keep the position open.', 'Borrow a small amount against the supply on {N} and repay it the same week.'],
-    ['dex|yield|leveraged farm', "Provide $C of liquidity to {N}'s main pool on {H} and keep the position open.", "Swap a small amount in {N}'s main pool on {H} so the wallet shows trading activity."],
-    ['bridge', 'Bridge $C of USDC to {H} through {N} and use the bridged funds in its app.', ''],
-    ['staking|restak', "Stake $C of the chain's staking asset through {N} and keep the receipt.", ''],
-    ['perpetual|derivative|basis', 'Deposit $C of USDC as margin on {N} and open one small hedge.', 'Close and reopen a small position on {N} once a week.'],
-    ['prediction', 'Fund $C and place one market position on {N}.', 'Settle one more market on {N} each week.'],
-    ['curator|allocator|risk', 'Deposit $C into a {N} vault on {H} and keep the shares.', 'Rebalance the {N} vault once: withdraw a little and deposit it back.'],
-    ['stable', 'Mint or deposit $C of the stable asset through {N} on {H}.', 'Swap a small amount of the stable asset through {N} on {H} each week.'],
-    ['rwa', "Mint $C of the protocol's yield asset on {H} and hold it.", 'Check the {N} yield page weekly and claim any accrued yield it shows.'],
-    ['insurance', 'Buy $C of cover from {N} on {H} and keep the policy.', 'Renew or top up the cover on {N} once during the hold.'],
-    ['option', 'Deposit $C of USDC into a {N} options vault on {H} and keep the position.', 'Adjust the {N} position by a small amount once a week.'],
-    ['index', 'Buy $C of the {N} index on {H} and hold the shares.', 'Adjust the {N} position by a small amount once a week.'],
-    ['payment', 'Route $C of payments through {N} on {H} and keep the receipts.', ''],
-    ['launchpad', "Stake $C to join {N}'s next sale on {H} and keep the allocation.", "Join {N}'s community vote or quest for the next sale."],
-    ['nft', 'List or trade one NFT through {N} on {H} and keep the receipt.', ''],
-    ['privacy', 'Deposit $C through {N} on {H} and keep the position open.', ''],
-    ['governance', 'Lock $C of the governance asset through {N} on {H} and vote once.', 'Vote on one more proposal on {N} each week.'],
-    ['locker|token lock', 'Lock $C of tokens through {N} on {H} and keep the lock.', '']
-  ];
-  function fill(t, p, capital, chain) { return t.replace(/\$C/g, '$' + capital).replace(/\{N\}/g, p.name).replace(/\{H\}/g, chain); }
-  function actionFor(p, capital, chain) {
-    var c = (p.category || '').toLowerCase();
-    for (var k = 0; k < ACT.length; k++) {
-      var keys = ACT[k][0].split('|');
-      for (var j = 0; j < keys.length; j++) if (c.indexOf(keys[j]) >= 0) return fill(ACT[k][1], p, capital, chain);
-    }
-    return fill('Deposit $C of USDC into {N} on {H} and keep the position open.', p, capital, chain);
-  }
-  function secondActionFor(p, chain) {
-    var c = (p.category || '').toLowerCase();
-    for (var k = 0; k < ACT.length; k++) {
-      var keys = ACT[k][0].split('|');
-      for (var j = 0; j < keys.length; j++) if (c.indexOf(keys[j]) >= 0 && ACT[k][2]) return fill(ACT[k][2], p, 0, chain);
-    }
-    return fill('Use one more feature of {N} on {H} each week, such as a swap, a vote or a claim.', p, 0, chain);
-  }
-  function chainOf(p) { return p.chains && p.chains.length > 0 ? p.chains[0] : 'its main chain'; }
-  var GAS_LOW_CHAINS = { Arbitrum: 1, Optimism: 1, Base: 1, Polygon: 1, Ink: 1, Blast: 1, Linea: 1, Scroll: 1, zkSync: 1, Starknet: 1, Mantle: 1, Mode: 1, Fraxtal: 1, Celo: 1 };
-  function gasPerTx(chain) { if (chain === 'Ethereum') return 8; if (GAS_LOW_CHAINS[chain]) return 0.5; return 2; }
-  function capitalFor(p) { if (p.tvl_usd >= 5e9) return 250; if (p.tvl_usd >= 1e9) return 150; if (p.tvl_usd >= 1e8) return 100; return 50; }
-  function holdDaysFor(age) { if (age === null || age === undefined) return 30; if (age < 180) return 60; if (age < 365) return 45; return 30; }
-  function stepText(step) {
-    var s = step.text + ' Cost: ' + step.cost + '. Time: ' + step.time + '.';
-    if (s.length > 600) s = s.slice(0, 596) + '...';
-    if (s.length < 20) s = s + " Hold the position and check the protocol's own page.";
-    return s;
-  }
-  function farmSteps(p) {
-    var chain = chainOf(p);
-    var capital = capitalFor(p);
-    var hold = holdDaysFor(p.age_days);
-    var gas = gasPerTx(chain);
-    var setupGas = (capital >= 150 ? 4 : 2) * gas;
-    return [
-      { text: 'Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.', cost: 'about $' + gas + ' of gas for the first transaction', time: '5 minutes' },
-      { text: "Check " + chain + "'s gas price before the first transaction, and set up when the network is quiet: a transaction on " + chain + ' usually costs about $' + gas + '.', cost: 'no fee to check', time: '5 minutes' },
-      { text: actionFor(p, capital, chain), cost: '$' + capital + ' of capital and about $' + setupGas + ' of gas', time: '15 minutes to set up' },
-      { text: secondActionFor(p, chain), cost: 'about $' + gas + ' of gas', time: '10 minutes' },
-      { text: 'Make one qualifying action each week, such as a deposit, a borrow, a swap or a vote.', cost: 'about $' + gas + ' of gas a week', time: '10 minutes a week' },
-      { text: 'Hold the position for at least ' + hold + ' days so the activity is counted in more than one snapshot.', cost: 'the $' + capital + ' stays in the position', time: hold + ' days' },
-      { text: "Before you withdraw, open the protocol's own points or rewards page and claim only from the link it publishes.", cost: 'no fee to check, and never pay to claim', time: '15 minutes' },
-      { text: 'Withdraw in stages, starting with a small amount, and write the wallet, the dates and every transaction in a farm log so you can repeat the position or unwind it.', cost: 'about $' + gas + ' of gas per withdrawal', time: '15 minutes' }
-    ].map(stepText);
   }
 
   function readinessLabel(r) {
@@ -219,7 +153,7 @@
     var medianOdds = oddsSorted[Math.floor(oddsSorted.length / 2)];
     var farmN = DATA.rows.filter(function (r) { return r.farm_verdict && (r.farm_verdict.verdict === 'Farm' || r.farm_verdict.verdict === 'Robust'); }).length;
     var robustN = DATA.rows.filter(function (r) { return r.farm_verdict && r.farm_verdict.verdict === 'Robust'; }).length;
-    var loo = DATA.model_fit.odds_evidence.brier.filter(function (b) { return b.method === 'leave-one-out, direct age'; })[0];
+    var loo = DATA.model_fit.odds_evidence.logistic.brier.filter(function (b) { return b.method.indexOf('leave-one-out') === 0; })[0];
     var rh = DATA.model_fit.range_honesty;
     return el('div', null,
       el('section', { class: 'lede' },
@@ -360,6 +294,7 @@
         onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(r.slug); } }
       },
         el('td', { class: 'num', text: String(shownRank) }),
+        el('td', { class: 'num', text: (r.rank_p10 || r.rank) + '–' + (r.rank_p90 || r.rank) }),
         el('td', null, el('div', { class: 'name' },
           el('b', { text: r.name }),
           el('span', { class: 'sub', text: (r.category || 'Other') + ' on ' + (r.chains && r.chains.length ? r.chains.slice(0, 2).join(', ') : 'an unnamed chain') })
@@ -384,9 +319,10 @@
     return el('div', { class: 'panel' },
       el('div', { class: 'table-wrap' },
         el('table', null,
-          el('caption', { class: 'sub', text: 'Pre-token protocols, strongest implied value first. Implied value is launch value x launch odds; the launch value is under each implied value. Select a row for its model, its launch odds and its farm plan.' }),
+          el('caption', { class: 'sub', text: 'Pre-token protocols, strongest implied value first. Implied value is launch value x launch odds; the launch value is under each implied value. Rank range is the row’s P10–P90 rank over 200 refits of the value model. Select a row for its model, its launch odds and its farm plan.' }),
           el('thead', null, el('tr', null,
             sortHeader('implied', 'Rank'),
+            el('th', { scope: 'col', text: 'Rank range' }),
             sortHeader('name', 'Protocol'),
             sortHeader('tvl', 'TVL'),
             sortHeader('growth', '7d'),
@@ -457,6 +393,29 @@
   function tbl(head, rows) {
     return '<div class="table-wrap"><table class="fit"><thead><tr>' + head.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td class="num">' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
   }
+  function scatterPanel() {
+    var rows = DATA.rows, m = DATA.model, rh = DATA.model_fit.range_honesty;
+    var odds = rows.map(function (r) { return r.launch_odds || 0; }).sort(function (a, b) { return a - b; });
+    var medOdds = odds[Math.floor(odds.length / 2)];
+    var W = 720, H = 300, P = 34;
+    var xs = rows.map(function (r) { return Math.log(r.tvl_usd); });
+    var ys = rows.map(function (r) { return Math.log(Math.max(1, r.implied_value_usd)); });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var X = function (v) { return P + (v - x0) / (x1 - x0) * (W - 2 * P); };
+    var Y = function (v) { return H - P - (v - y0) / (y1 - y0) * (H - 2 * P); };
+    var pts = function (shift) { var a = []; for (var i = 0; i <= 20; i++) { var t = Math.exp(x0 + (x1 - x0) * i / 20); a.push([X(Math.log(t)), Y(Math.log(m.base_coeff) + m.tvl_exponent * Math.log(t) + Math.log(medOdds) + shift)]); } return a; };
+    var path = function (a) { return 'M' + a.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L'); };
+    var up = pts(rh.q75), dn = pts(rh.q25).reverse();
+    var dots = rows.map(function (r) { return '<circle cx="' + X(Math.log(r.tvl_usd)).toFixed(1) + '" cy="' + Y(Math.log(Math.max(1, r.implied_value_usd))).toFixed(1) + '" r="2.5"/>'; }).join('');
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="scatter" role="img" aria-label="Implied value against TVL, log scales"><path d="' + path(up) + 'L' + dn.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L') + 'Z" class="band"/><path d="' + path(pts(0)) + '" class="fit"/><g class="dots">' + dots + '</g></svg>';
+    return [
+      el('h2', { text: 'Implied value against TVL' }),
+      el('p', { class: 'sub', text: 'Each dot is one ranked protocol, log scales. The line is the fitted launch curve at the median launch odds (' + Math.round(medOdds * 100) + '%); the band is the middle 50% of the peers’ residuals around it (P25–P75). Dots above the band beat the curve; dots below it lag it.' }),
+      el('div', { html: svg })
+    ];
+  }
+
   function modelPanel() {
     var m = DATA.model;
     var f = DATA.model_fit;
@@ -476,16 +435,21 @@
     termRows.push(['Drop extreme mcap/TVL peers', splitCell(f.outlier_test.splits), '—', f.outlier_test.decision]);
     termRows.push(['Hash-noise control term', f.noise_control.map(function (n) { return n.noise_log_rmse + ' / ' + n.base_log_rmse; }).join(' · '), f.noise_control.map(function (n) { return String(n.noise_coef); }).join(' / '), 'rejected']);
     var oe = f.odds_evidence;
+    var lg = oe.logistic;
     var ageRows = oe.age_bins.map(function (b) { return [esc(b.bin), String(b.n), String(b.with_token), (b.rate * 100).toFixed(1) + '%']; });
     ageRows.push([esc(oe.age_unknown.bin), String(oe.age_unknown.n), String(oe.age_unknown.with_token), (oe.age_unknown.rate * 100).toFixed(1) + '%']);
-    var brierRows = oe.brier.map(function (b) { return [esc(b.method), String(b.brier), String(b.base_brier)]; });
-    var looB = oe.brier.filter(function (b) { return b.method === 'leave-one-out, direct age'; })[0];
-    var looI = oe.brier.filter(function (b) { return b.method === 'leave-one-out, inverted age'; })[0];
+    var splitName = function (m) { return m.replace(', logistic (radar-6 odds)', '').replace(', direct age (radar-5 odds)', '').replace(', direct age', ''); };
+    var v5BySplit = {};
+    oe.brier.forEach(function (b) { v5BySplit[splitName(b.method)] = b; });
+    var brierRows = lg.brier.map(function (b) { var v5 = v5BySplit[splitName(b.method)]; return [esc(splitName(b.method)), String(b.brier), v5 ? String(v5.brier) : '—', String(b.base_brier)]; });
+    var coefRows = [['Intercept', String(lg.intercept), '—']].concat(lg.terms.map(function (t) { return [esc(t.term), String(t.coef), t.sign_stable + '/100']; }));
+    var looL = lg.brier.filter(function (b) { return b.method.indexOf('leave-one-out') === 0; })[0];
+    var looV5 = v5BySplit['leave-one-out'];
     var box = el('section', { class: 'panel model' },
       el('h2', { text: 'How implied value is computed' }),
       el('p', { class: 'sub', text: 'Every row is scored by one function of the snapshot figures. No protocol name is special-cased, and no row is hand-picked.' }),
       el('div', { class: 'formula', text: formula }),
-      el('p', { class: 'sub', text: 'TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed, the best record of how long it has run with no token; an unlisted age uses ' + m.unknown_age_days + ' days. The launch value is what a token would be worth if one launched; the implied value multiplies it by the launch odds, so it is the expected value, not the launch value. The ranked board is lane 1 of four: every protocol in the snapshot sits in exactly one named lane, and the other three lanes are in the tabs above.' }),
+      el('p', { class: 'sub', text: 'TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed; an unlisted age uses ' + m.unknown_age_days + ' days. The launch value is what a token would be worth if one launched; the implied value multiplies it by the launch odds, so it is the expected value, not the launch value.' }),
       el('h2', { text: 'Fitted, then tested held-out four ways' }),
       el('p', { class: 'sub', text: 'The coefficient ' + m.base_coeff + ' and the TVL exponent ' + m.tvl_exponent + ' are the least-squares fit of log(market cap) on log(TVL) over the ' + f.peers + ' live-token peers with a market cap above zero. A market cap grows slower than TVL: the fitted exponent is below 1, so the biggest protocols are worth less per dollar of TVL than the small ones.' }),
       el('div', { html: tbl(fitHead, fitRows) }),
@@ -493,13 +457,16 @@
       el('p', { class: 'sub', text: 'A term enters the model only if it beats the fitted model on all four held-out splits by more than the noise band (0.003 log-RMSE, the wobble a hash-noise term produces on its own), with a stable coefficient. The scores are variant / base log-RMSE per split: even-hash, odd-hash, older→newer, newer→older.' }),
       el('div', { html: tbl(['Candidate term', 'Held-out log-RMSE, variant / base', 'Fitted coefficient', 'Decision'], termRows) }),
       el('p', { class: 'sub', text: 'Nothing else enters the model. The growth and maturity weights stay house priors (0.5 and 0.6): the grid over them finds no weight that wins all four splits, and the fitted growth coefficient is negative and unstable across halves.' }),
-      el('h2', { text: 'Launch odds from the peers’ record' }),
-      el('p', { class: 'sub', text: 'Odds are the mean of three shares counted from the ' + oe.universe + ' protocols that are not a wrapped, staked or bridged product: how often protocols in this category already record a token, how often protocols this large do, and how often protocols this old do. The age share is used as counted — older protocols more often record a token — because the Brier score proves the inverted share wrong.' }),
+      el('p', { class: 'sub', text: 'Also tested and not kept: 12 retuned per-category median multiples, a family ridge, category ridge offsets at five shrinkages, category dummies, and a dated-only fit — none beats the fitted model on all four splits. The near misses: a fitted growth term wins 3 of 4, a kinship-count term wins 3 of 4, and a kinship token-share term wins all four on log-RMSE but by less than the 0.003 noise band on one split.' }),
+      el('h2', { text: 'Launch odds: a fitted logistic, not a mean of shares' }),
+      el('p', { class: 'sub', text: 'Odds are a logistic regression on four inputs, counted from the ' + oe.universe + ' protocols that are not a wrapped, staked or bridged product: the age-bin token share, log TVL, the category token share, and seven-day growth. Each share is shrunk toward the base rate (+5 pseudo-counts). A term stays only if it wins both held-out splits — leave-one-out and ten-fold — and holds its sign in 100/100 bootstrap refits. The chain count was dropped (sign-stable 81/100); a no-listing-date flag and a family share were tested and dropped (the family share wins inside one period but scores worse than the base rate walk-forward).' }),
+      el('div', { html: tbl(['Logistic term (standardised)', 'Coefficient', 'Sign stable'], coefRows) }),
       el('div', { html: tbl(['Protocol age', 'Peers', 'With a token', 'Share with a token'], ageRows) }),
-      el('div', { html: tbl(['Brier score (lower is better)', 'Model', 'Base rate'], brierRows) }),
-      el('p', { class: 'sub', text: 'Brier is the mean squared error of the odds against the token record (1 when a protocol records a token, 0 when it does not). The direct-age odds beat the base rate held-out (leave-one-out ' + (looB ? looB.brier : '?') + ' vs ' + (looB ? looB.base_brier : '?') + '); the inverted-age odds score ' + (looI ? looI.brier : '?') + ', worse than the base rate. ' + oe.age_direction + '.' }),
+      el('div', { html: tbl(['Brier score (lower is better)', 'Logistic', 'Radar-5 age odds', 'Base rate'], brierRows) }),
+      el('p', { class: 'sub', text: 'Brier is the mean squared error of the odds against the token record (1 when a protocol records a token, 0 when it does not). The logistic scores ' + (looL ? looL.brier : '?') + ' leave-one-out against ' + (looV5 ? looV5.brier : '?') + ' for radar-5’s age odds and ' + (looL ? looL.base_brier : '?') + ' for the base rate; ten-fold 0.185 vs 0.216, forward-chained 0.261 vs 0.263, newest 50 0.164 vs 0.212. Walk-forward is 0.321 vs 0.319 — no better, because the token rate itself drifts (older protocols record tokens at 69%, newer at 32%), so a model trained on the old half misfires on the new half whatever its terms. ' + oe.age_direction + '.' }),
       el('h2', { text: 'Bootstrap and range honesty' }),
-      el('p', { class: 'sub', text: '200 refits on resampled peers (fixed seed ' + f.bootstrap.seed + '): the TVL exponent runs P10 ' + f.bootstrap.slope_p10 + ', median ' + f.bootstrap.slope_p50 + ', P90 ' + f.bootstrap.slope_p90 + '; the intercept P10 ' + f.bootstrap.intercept_p10 + ', median ' + f.bootstrap.intercept_p50 + ', P90 ' + f.bootstrap.intercept_p90 + '. The printed ranges are honest: of the ' + f.range_honesty.n + ' held-out caps, ' + Math.round(f.range_honesty.p25_75_coverage * 100) + '% fall inside the printed P25–P75 range (stated 50%) and ' + Math.round(f.range_honesty.p10_90_coverage * 100) + '% inside P10–P90 (stated 80%).' }),
+      el('p', { class: 'sub', text: '200 refits on resampled peers (fixed seed ' + f.bootstrap.seed + '): the TVL exponent runs P10 ' + f.bootstrap.slope_p10 + ', median ' + f.bootstrap.slope_p50 + ', P90 ' + f.bootstrap.slope_p90 + '; the intercept P10 ' + f.bootstrap.intercept_p10 + ', median ' + f.bootstrap.intercept_p50 + ', P90 ' + f.bootstrap.intercept_p90 + '. The printed ranges are honest: of the ' + f.range_honesty.n + ' held-out caps, ' + Math.round(f.range_honesty.p25_75_coverage * 100) + '% fall inside the printed P25–P75 range (stated 50%) and ' + Math.round(f.range_honesty.p10_90_coverage * 100) + '% inside P10–P90 (stated 80%). Each row also carries its rank range: re-ranking the board under each refit gives a P10–P90 rank per row, shown in the Rank range column — a wide range is a rank the value model cannot place precisely.' }),
+      scatterPanel()
     );
     return box;
   }
@@ -535,7 +502,7 @@
         el('h3', { text: 'Who is on the board' }),
         el('p', { text: 'A protocol is ranked when it records no token (no market cap, no CoinGecko id, no symbol) and is not a wrapped, staked or bridged product of a token that already trades: its category is not Bridge, Canonical Bridge, Liquid Staking, Liquid Restaking, Restaked BTC or CEX, its name carries no whole word wrapped, staked or staking, it does not begin with an exchange’s name, and it does not end in a version marker. All 198 protocols that pass are ranked by implied value — launch value times launch odds — including the 20 above the $50M floor the watchlist left out.' }),
         el('h3', { text: 'Launch odds' }),
-        el('p', { text: 'Odds are the peers’ record, not a guess: the mean of three shares — how often protocols in this category already record a token, how often protocols this large do, and how often protocols this old do. The age share is used as counted, because older protocols more often record a token (31% under a year, 86% past three years), and the Brier score proves the inverted share wrong: direct-age odds score 0.2172 leave-one-out against 0.2473 for the base rate, while inverted-age odds score 0.2665. Each share is counted from the snapshot, and the detail view shows all three.' }),
+        el('p', { text: 'Odds come from a logistic on four inputs counted from the peers’ record — the age-bin token share, log TVL, the category token share, and seven-day growth — fitted on 442 protocols. It scores Brier 0.187 leave-one-out against 0.217 for radar-5’s age odds and 0.247 for the base rate. The detail view shows all four inputs for each row.' }),
         el('h3', { text: 'Farm verdicts' }),
         el('p', { text: 'A verdict is costed: gas and hours from the plan, expected value = implied value x 0.001% for one farming wallet, and the farmer’s time at $10 an hour. Gas is priced per transaction by the protocol’s first chain: $8 on Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere — so the same plan costs a fraction on a cheap chain of what it costs on Ethereum. The ticket is $50–$250 of capital by TVL ($50 under $100M, $100 to $1B, $150 to $5B, $250 above). Robust pays $25 or more net per hour even at the low end of the value range; Farm pays $25 or more at the central value; Thin beats the cash fees (gas) but not the farmer’s time; Skip does not even beat the gas. At a $1,000 ticket the same arithmetic gives ' + DATA.farm_tiers_1000.Robust + ' Robust, ' + DATA.farm_tiers_1000.Farm + ' Farm, ' + DATA.farm_tiers_1000.Thin + ' Thin and ' + DATA.farm_tiers_1000.Skip + ' Skip. The 0.001% wallet share is an assumption, stated here, and the same arithmetic scores every row.' }),
         el('h3', { text: 'What is left out, and why' }),
@@ -560,7 +527,7 @@
     writeHash();
     var m = HOUSE;
     var calc = impliedOf(row, m);
-    var steps = farmSteps(row);
+    var steps = row.farm_steps || [];
     var v = row.farm_verdict;
     var rh = DATA.model_fit.range_honesty;
     var p10 = Math.max(1, Math.round(calc.launch * Math.exp(rh.q10) * (row.launch_odds || 0)));
@@ -568,7 +535,7 @@
     var tvlRank = DATA.rows.slice().sort(function (a, b) { return b.tvl_usd - a.tvl_usd; }).findIndex(function (r) { return r.slug === slug; }) + 1;
     var growthTxt = row.change_7d === null ? 'its seven-day growth is unreported' : row.change_7d >= 0 ? 'its TVL grew ' + fmtPct(row.change_7d) + ' in seven days' : 'its TVL fell ' + fmtPct(row.change_7d) + ' in seven days';
     var ageTxt = row.age_days === null ? 'its listing date is unknown' : 'it has run ' + fmtAge(row.age_days) + ' with no token on record';
-    var op = row.odds_parts || { category: 0, tvl: 0, age: 0 };
+    var op = row.odds_parts || { age_rate: 0, ln_tvl: 0, category: 0, growth: 0 };
     dialog.textContent = '';
     dialog.appendChild(el('div', { class: 'detail-head' },
       el('div', null,
@@ -599,11 +566,12 @@
     dialog.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Launch odds · ' + Math.round((row.launch_odds || 0) * 100) + '%' }),
       el('div', { class: 'equation' },
+        el('div', null, el('span', { text: 'Age-bin peers with a token' }), el('b', { class: 'num', text: Math.round(op.age_rate * 100) + '%' })),
+        el('div', null, el('span', { text: 'Log TVL' }), el('b', { class: 'num', text: String(op.ln_tvl) })),
         el('div', null, el('span', { text: 'Category peers with a token' }), el('b', { class: 'num', text: Math.round(op.category * 100) + '%' })),
-        el('div', null, el('span', { text: 'Size peers with a token' }), el('b', { class: 'num', text: Math.round(op.tvl * 100) + '%' })),
-        el('div', null, el('span', { text: 'Age peers with a token' }), el('b', { class: 'num', text: Math.round(op.age * 100) + '%' }))
+        el('div', null, el('span', { text: 'Seven-day growth' }), el('b', { class: 'num', text: Math.round(op.growth * 100) + '%' }))
       ),
-      el('p', { class: 'why', text: 'The odds are the mean of the three peer shares above, counted from the snapshot. They say how often similar protocols record a token — not whether this one will. Held out, these odds score Brier 0.217 leave-one-out against 0.247 for the base rate.' })
+      el('p', { class: 'why', text: 'The odds are a fitted logistic on the four inputs above, counted from 442 peers. They say how often similar protocols record a token — not whether this one will. Held out, these odds score Brier 0.187 leave-one-out against 0.247 for the base rate.' })
     ));
     dialog.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Farm verdict · ' + v.verdict }),
