@@ -133,7 +133,7 @@ const verdicts = { Farm: 0, Marginal: 0, Skip: 0 };
 for (const r of board) verdicts[r.farm_verdict.verdict]++;
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.above_floor_size} above the floor, ${radar.live_size} live set aside, ${radar.excluded_size} set aside with reasons)\n` +
-    `token radar: model radar-3 fitted on ${fit.peers} live peers: implied = ${radar.model.base_coeff} x TVL^${radar.model.tvl_exponent} x growth x maturity; held-out mean log-RMSE fitted ${fit.fitted_mean_log_rmse} vs house ${fit.house_mean_log_rmse}\n` +
+    `token radar: model ${radar.model_version} fitted on ${fit.peers} live peers: implied = ${radar.model.base_coeff} x TVL^${radar.model.tvl_exponent} x growth x maturity; held-out mean log-RMSE fitted ${fit.fitted_mean_log_rmse} vs house ${fit.house_mean_log_rmse}\n` +
     `token radar: farm verdicts: ${verdicts.Farm} Farm, ${verdicts.Marginal} Marginal, ${verdicts.Skip} Skip\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n` +
     `token radar: verified ${board.length} rows on disk, ${3 + shots.length} copied files byte-identical\n`,

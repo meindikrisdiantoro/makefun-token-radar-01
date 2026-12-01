@@ -32,10 +32,20 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   snapshot's 128 live-token peers with a market cap above zero:
   `implied = round(1058.5 x tvl_usd^0.5223 x (1 + clamp(change_7d, -60, 120) / 100 x 0.5) x (0.6 + min(age_days, 1095) / 1095 x 0.4))`.
   A market cap grows slower than TVL, so the fitted exponent is below 1.
-  Tested held-out twice (split by MD5 of slug): fitted mean log-RMSE 2.1194 vs
-  house 2.2793; fitted mean median |log error| 1.2636 vs house 1.6275. The
-  growth and maturity weights were tested and kept at the house values — fitting
-  them did not improve held-out error. No protocol name is special-cased.
+  Tested held-out four ways: twice by hash split (split by MD5 of slug):
+  fitted mean log-RMSE 2.1194 vs house 2.2793; fitted mean median |log error|
+  1.2636 vs house 1.6275. Twice by listed date (older peers predict newer
+  ones and back, cut at the median listed date 2024-02-18): fitted log-RMSE
+  2.1385 vs house 2.4095, and 1.8887 vs 2.0135. Every other term was tested
+  and kept only if it beat the fitted model held-out: the growth and maturity
+  weights (grid search + full log-linear fit — growth negative in both halves,
+  age flips sign), per-category offsets (held-out 2.2904 / 2.0179 vs 2.2391 /
+  1.9997 — worse on both halves), dropping the 17 extreme market-cap/TVL
+  peers (2.2299 / 2.0650 vs 2.2391 / 1.9997 — wins one half, loses the
+  other), and a hash-noise control term (coefficient −0.1857 / −0.1293,
+  held-out 2.2383 / 1.9965 vs 2.2391 / 1.9997 — nothing, as a random
+  predictor should). None of them enters the model. No protocol name is
+  special-cased.
 - **Launch odds** — per row, the mean of three peer shares counted from the
   snapshot: how often protocols in this category already record a token, how
   often protocols this large do, and how often protocols this old still record
@@ -43,13 +53,18 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   Odds run 29% to 72%, median 52%.
 - **Farm verdict** — per row, costed: gas and hours from the plan, expected
   value = launch odds x implied value x 0.001% for one farming wallet, time at
-  $10 an hour. Farm at $25+ net per hour (24 rows), Marginal at $0–$25 (45),
-  Skip below $0 (129). The 0.001% wallet share is an assumption, stated on the
-  dashboard; the same arithmetic scores every row.
+  $10 an hour. Gas is priced per transaction by the protocol's first chain:
+  $8 on Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere — so the same
+  plan costs a fraction on a cheap chain of what it costs on Ethereum. Farm at
+  $25+ net per hour (17 rows), Marginal at $0–$25 (34), Skip below $0 (147).
+  The 0.001% wallet share is an assumption, stated on the dashboard; the same
+  arithmetic scores every row.
 - **Readiness** — a badge per row (Surging, Seasoned, Rising, Young, Steady),
   derived from age and growth. A badge, never a rank factor.
-- **Farm plan** — six concrete steps per protocol, derived from its category,
-  chains, TVL and age, each with a cost and a time.
+- **Farm plan** — eight concrete steps per protocol, derived from its category,
+  chains, TVL and age, each with a cost and a time: a fresh wallet, a gas-price
+  check on its chain, the main action, a second qualifying action, a weekly
+  action, the hold, the claim check, and a staged withdrawal with a farm log.
 - **Integrity strip** — twelve checks over the snapshot before anything is
   scored (duplicate slugs/names, negative market caps, extreme moves, unpriced
   live tokens, missing dates), with what the board did with each flag.
