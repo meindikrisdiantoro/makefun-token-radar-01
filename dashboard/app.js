@@ -1,4 +1,4 @@
-// Token Radar's dashboard, model radar-3. It reads window.RADAR (written beside dashboard/ by
+// Token Radar's dashboard, model radar-4. It reads window.RADAR (written beside dashboard/ by
 // main.ts) and renders the ranked board, filters, a per-protocol detail view with the model's own
 // inputs, launch odds and farm verdict, and a model sandbox that re-ranks the board live.
 // No network: every byte it shows is in data.js.
@@ -67,6 +67,12 @@
   // The farm plan is the same derivation main.ts writes to board.json: category, chains, TVL and age
   // decide the action, the capital, the hold and every cost and time. No name is special-cased.
   function chainOf(p) { return p.chains && p.chains.length > 0 ? p.chains[0] : 'its main chain'; }
+  var GAS_LOW_CHAINS = { Arbitrum: 1, Optimism: 1, Base: 1, Polygon: 1, Ink: 1, Blast: 1, Linea: 1, Scroll: 1, zkSync: 1, Starknet: 1, Mantle: 1, Mode: 1, Fraxtal: 1, Celo: 1 };
+  function gasPerTx(chain) {
+    if (chain === 'Ethereum') return 8;
+    if (GAS_LOW_CHAINS[chain]) return 0.5;
+    return 2;
+  }
   function capitalFor(p) {
     if (p.tvl_usd >= 5e9) return 250;
     if (p.tvl_usd >= 1e9) return 150;
@@ -128,23 +134,31 @@
     var chain = chainOf(p);
     var capital = capitalFor(p);
     var hold = holdDaysFor(p.age_days);
+    var gas = gasPerTx(chain);
+    var setupGas = (capital >= 150 ? 4 : 2) * gas;
     return [
-      { text: 'Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.', cost: 'under $3 of gas for the first transaction', time: '5 minutes' },
-      { text: actionFor(p, capital, chain), cost: '$' + capital + ' of capital and about $' + (capital >= 150 ? 8 : 4) + ' of gas', time: '15 minutes to set up' },
-      { text: secondActionFor(p, chain), cost: 'about $2 of gas', time: '10 minutes' },
-      { text: 'Make one qualifying action each week, such as a deposit, a borrow, a swap or a vote.', cost: 'about $2 of gas a week', time: '10 minutes a week' },
+      { text: 'Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.', cost: 'about $' + gas + ' of gas for the first transaction', time: '5 minutes' },
+      { text: "Check " + chain + "'s gas price before the first transaction, and set up when the network is quiet: a transaction on " + chain + ' usually costs about $' + gas + '.', cost: 'no fee to check', time: '5 minutes' },
+      { text: actionFor(p, capital, chain), cost: '$' + capital + ' of capital and about $' + setupGas + ' of gas', time: '15 minutes to set up' },
+      { text: secondActionFor(p, chain), cost: 'about $' + gas + ' of gas', time: '10 minutes' },
+      { text: 'Make one qualifying action each week, such as a deposit, a borrow, a swap or a vote.', cost: 'about $' + gas + ' of gas a week', time: '10 minutes a week' },
       { text: 'Hold the position for at least ' + hold + ' days so the activity is counted in more than one snapshot.', cost: 'the $' + capital + ' stays in the position', time: hold + ' days' },
-      { text: "Before you withdraw, open the protocol's own points or rewards page and claim only from the link it publishes. Then write the wallet, the dates and every transaction in a farm log so you can repeat the position or unwind it.", cost: 'no fee to check, and never pay to claim', time: '15 minutes' }
+      { text: "Before you withdraw, open the protocol's own points or rewards page and claim only from the link it publishes.", cost: 'no fee to check, and never pay to claim', time: '15 minutes' },
+      { text: 'Withdraw in stages, starting with a small amount, and write the wallet, the dates and every transaction in a farm log so you can repeat the position or unwind it.', cost: 'about $' + gas + ' of gas per withdrawal', time: '15 minutes' }
     ].map(stepText);
   }
   // The verdict is the same arithmetic main.ts writes to board.json: gas and hours from the plan,
   // expected value = launch odds x implied value x 0.001% for one wallet, time at $10 an hour.
+  // Gas is priced per transaction by the protocol's first chain: $8 on Ethereum, $0.50 on an L2
+  // or sidechain, $2 elsewhere.
   function farmVerdict(p) {
     var capital = capitalFor(p);
     var hold = holdDaysFor(p.age_days);
     var weeks = Math.ceil(hold / 7);
-    var cost = 3 + (capital >= 150 ? 8 : 4) + 2 + 2 * weeks;
-    var hours = (45 + 10 * weeks) / 60;
+    var gas = gasPerTx(chainOf(p));
+    var setupGas = (capital >= 150 ? 4 : 2) * gas;
+    var cost = gas + setupGas + gas + gas * weeks;
+    var hours = (65 + 10 * weeks) / 60;
     var ev = (p.launch_odds || 0) * p.implied_value_usd * 0.00001;
     var net = ev - cost - hours * 10;
     var nph = net / hours;
@@ -244,7 +258,8 @@
     var totalImplied = DATA.rows.reduce(function (n, r) { return n + r.implied_value_usd; }, 0);
     var sorted = DATA.rows.map(function (r) { return r.implied_value_usd; }).sort(function (a, b) { return a - b; });
     var median = sorted[Math.floor(sorted.length / 2)];
-    var totalTvl = DATA.rows.reduce(function (n, r) { return n + r.tvl_usd; }, 0);
+    var oddsSorted = DATA.rows.map(function (r) { return r.launch_odds || 0; }).sort(function (a, b) { return a - b; });
+    var medianOdds = oddsSorted[Math.floor(oddsSorted.length / 2)];
     var farmN = DATA.rows.filter(function (r) { return r.farm_verdict && r.farm_verdict.verdict === 'Farm'; }).length;
     return el('div', null,
       el('section', { class: 'lede' },
@@ -272,7 +287,7 @@
         el('div', { class: 'fact' }, el('span', { text: 'Median implied value' }), el('b', { text: fmtUsd(median) }))
       ),
       el('div', { class: 'facts' },
-        el('div', { class: 'fact' }, el('span', { text: 'Board TVL' }), el('b', { text: fmtUsd(totalTvl) })),
+        el('div', { class: 'fact' }, el('span', { text: 'Median launch odds' }), el('b', { text: Math.round(medianOdds * 100) + '%' })),
         el('div', { class: 'fact' }, el('span', { text: 'All 758 accounted for' }), el('b', { text: DATA.board_size + ' + ' + DATA.live_size + ' + ' + DATA.excluded_size })),
         el('div', { class: 'fact' }, el('span', { text: 'Live-token protocols set aside' }), el('b', { text: String(DATA.live_size) })),
         el('div', { class: 'fact' }, el('span', { text: 'Rows worth farming' }), el('b', { text: farmN + ' Farm' }))
@@ -510,19 +525,29 @@
         el('td', { class: 'num', text: String(h.house_med_abs_log_err) })
       );
     });
+    var timeRows = f.time_split.map(function (h) {
+      return el('tr', null,
+        el('td', { text: h.split }),
+        el('td', { class: 'num', text: h.n_train + ' / ' + h.n_test }),
+        el('td', { class: 'num', text: String(h.fitted_log_rmse) }),
+        el('td', { class: 'num', text: String(h.house_log_rmse) }),
+        el('td', { class: 'num', text: String(h.fitted_med_abs_log_err) }),
+        el('td', { class: 'num', text: String(h.house_med_abs_log_err) })
+      );
+    });
     var box = el('section', { class: 'panel model' },
       el('h2', { text: 'How implied value is computed' }),
       el('p', { class: 'sub', text: 'Every row is scored by one function of the snapshot figures. No protocol name is special-cased, and no row is hand-picked.' }),
       el('div', { class: 'formula', text: formula }),
       el('p', { class: 'sub', text: 'TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed, the best record of how long it has run with no token; an unlisted age uses ' + m.unknown_age_days + ' days. The early radar is every pre-token protocol below the watchlist floor that passes the same eligibility rule, plus the ones above the floor the watchlist left out, and the live-token protocols are set aside with their market caps shown.' }),
-      el('h2', { text: 'Fitted, then tested held-out twice' }),
+      el('h2', { text: 'Fitted, then tested held-out four ways' }),
       el('p', { class: 'sub', text: 'The coefficient ' + m.base_coeff + ' and the TVL exponent ' + m.tvl_exponent + ' are the least-squares fit of log(market cap) on log(TVL) over the ' + f.peers + ' live-token peers with a market cap above zero. A market cap grows slower than TVL: the fitted exponent is below 1, so the biggest protocols are worth less per dollar of TVL than the small ones.' }),
       el('div', { class: 'table-wrap' },
         el('table', { class: 'fit' },
           el('thead', null, el('tr', null, el('th', { scope: 'col', text: 'Held-out split' }), el('th', { scope: 'col', text: 'Train / test' }), el('th', { scope: 'col', text: 'Fitted log-RMSE' }), el('th', { scope: 'col', text: 'House log-RMSE' }), el('th', { scope: 'col', text: 'Fitted median |err|' }), el('th', { scope: 'col', text: 'House median |err|' }))),
-          el('tbody', null, fitRows,
+          el('tbody', null, fitRows, timeRows,
             el('tr', { class: 'total' },
-              el('td', { text: 'Mean of both splits' }),
+              el('td', { text: 'Mean, hash splits' }),
               el('td', { class: 'num', text: '—' }),
               el('td', { class: 'num' }, el('b', { text: String(f.fitted_mean_log_rmse) })),
               el('td', { class: 'num' }, el('b', { text: String(f.house_mean_log_rmse) })),
@@ -532,7 +557,7 @@
           )
         )
       ),
-      el('p', { class: 'sub', text: 'The fitted model beats the house model on both splits and both errors. The growth and maturity weights were tested two ways — a grid search over the house form and a full log-linear fit — and neither improved held-out error: the full fit gave growth a negative coefficient in both halves and an age coefficient that flipped sign, so fitting them would be fitting noise. They stay at the house values, and the dashboard says so.' }),
+      el('p', { class: 'sub', text: 'The fitted model beats the house model on every split and both errors. The growth and maturity weights were tested two ways — a grid search over the house form and a full log-linear fit — and neither improved held-out error: the full fit gave growth a negative coefficient in both halves and an age coefficient that flipped sign. Three more variants were tried and rejected. Category offsets (' + f.category_test.splits[0].variant_log_rmse + ' / ' + f.category_test.splits[1].variant_log_rmse + ' vs ' + f.category_test.splits[0].base_log_rmse + ' / ' + f.category_test.splits[1].base_log_rmse + ' held-out) lose on both halves: with 1–15 peers per category the offsets are noise, not signal. Dropping the extreme market-cap/TVL peers (' + f.outlier_test.splits[0].variant_log_rmse + ' / ' + f.outlier_test.splits[1].variant_log_rmse + ' vs ' + f.outlier_test.splits[0].base_log_rmse + ' / ' + f.outlier_test.splits[1].base_log_rmse + ') wins one half and loses the other. A hash-noise term (coefficient ' + f.noise_control[0].noise_coef + ' / ' + f.noise_control[1].noise_coef + ', held-out ' + f.noise_control[0].noise_log_rmse + ' / ' + f.noise_control[1].noise_log_rmse + ' vs ' + f.noise_control[0].base_log_rmse + ' / ' + f.noise_control[1].base_log_rmse + ') adds nothing, as a random predictor should. A term that cannot beat the fitted model held-out does not enter it.' }),
       el('h2', { text: 'Model sandbox' }),
       el('p', { class: 'sub', text: 'Change the constants and watch the board re-rank. This changes only this view — board.json keeps the fitted constants.' }),
       el('div', { class: 'sandbox' },
@@ -580,7 +605,7 @@
         el('h3', { text: 'Launch odds' }),
         el('p', { text: 'Odds are the peers’ record, not a guess: the mean of three shares — how often protocols in this category already record a token, how often protocols this large do, and how often protocols this old still record none (the age share is inverted, because an old protocol with no token is a holdout). Each share is counted from the snapshot, and the detail view shows all three.' }),
         el('h3', { text: 'Farm verdicts' }),
-        el('p', { text: 'A verdict is costed: gas and hours from the plan, expected value = launch odds x implied value x 0.001% for one farming wallet, and the farmer’s time at $10 an hour. Farm at $25 or more net per hour, Marginal at $0 to $25, Skip below $0. The 0.001% wallet share is an assumption, stated here, and the same arithmetic scores every row.' }),
+        el('p', { text: 'A verdict is costed: gas and hours from the plan, expected value = launch odds x implied value x 0.001% for one farming wallet, and the farmer’s time at $10 an hour. Gas is priced per transaction by the protocol’s first chain: $8 on Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere — so the same plan costs a fraction on a cheap chain of what it costs on Ethereum. Farm at $25 or more net per hour, Marginal at $0 to $25, Skip below $0. The 0.001% wallet share is an assumption, stated here, and the same arithmetic scores every row.' }),
         el('h3', { text: 'What is left out, and why' }),
         el('ul', null,
           el('li', { text: 'Protocols whose token already trades are set aside in the Live token view, with their market caps — or as unpriced when no market cap is recorded.' }),
