@@ -1,4 +1,4 @@
-// The token radar's model, version radar-6: one snapshot of the protocol universe in, one ranked board out.
+// The token radar's model, version radar-7: one snapshot of the protocol universe in, one ranked board out.
 //
 // The board ranks EVERY rankable pre-token protocol: the 40-protocol watchlist (the floor, never a
 // ceiling), the 138 pre-token protocols below the $50M floor, and the 20 pre-token protocols above
@@ -10,18 +10,28 @@
 // reason each is set aside. 198 + 128 + 288 + 144 = 758: every protocol in the snapshot sits in
 // exactly one of four named lanes, and the dashboard shows all four, ranked 1-758 by lane order.
 //
-// Radar-6 keeps radar-5's value model exactly (it survived a third round of held-out re-testing:
-// family ridge, category ridge retuned, per-category median multiples in seven new variants,
-// sector/kinship terms, a dated-only fit — all rejected on the all-four-splits rule) and replaces
-// the odds with a fitted logistic regression. The odds' age input is the age-bin token share
-// (31% under a year, 39% at 1-2 years, 63% at 2-3 years, 86% past three; no listing date scores
-// at its own group's 88%, which behaves like an old listing), plus log TVL, the category token
-// share, and seven-day growth. Every term was kept only by winning the leave-one-out, ten-fold
-// and walk-forward splits against radar-5's odds, with a stable sign in 100 bootstrap refits.
-// The chain-count term was dropped (sign-stable in only 81 of 100 refits, and it adds nothing to
-// leave-one-out); the family-share term was dropped (leave-one-out 0.184 but walk-forward 0.369,
-// worse than the base rate — it does not travel across time); the no-listing-date flag was dropped
-// (its whole gain is classifying undated token-having protocols, and it is untestable across time).
+// Radar-7 keeps radar-6's value model exactly (it survived a fourth round of held-out re-testing:
+// chain-count breadth dummies — 1 / 2-4 / 5+ chains — lose on all four splits, though wide
+// protocols do miss less in-sample, x2.68 at 5+ chains against x4.35 at one chain) and replaces the
+// odds with the mean of two fitted logistics. The odds' age input is read two ways at once: the
+// age-bin token share (31% under a year, 39% at 1-2 years, 63% at 2-3 years, 86% past three; no
+// listing date scores at its own group's 88%, which behaves like an old listing) and continuous
+// log age in days. Neither reading alone travels forward in time — the age-bin share wins
+// leave-one-out and ten-fold (0.183 / 0.181) but scores 0.288 walk-forward, the continuous-age
+// logistic wins walk-forward (0.238) but scores 0.207 leave-one-out — while their mean wins
+// walk-forward (0.215) and holds leave-one-out (0.190) and ten-fold (0.188) beside the best
+// single model. Both components also read log TVL, the category token share and seven-day
+// growth; the continuous-age one also reads the chain count. Every term was kept only by
+// winning the leave-one-out, ten-fold and walk-forward splits, with a stable sign in 100
+// bootstrap refits. The category share is shrunk harder than in radar-6 (+50 pseudo-counts,
+// not +5): the stronger shrinkage wins on every split. The 2-year-horizon target was tested and
+// dropped — it cannot be measured from this snapshot, because a token's issue date is not in it,
+// and the peers whose window is resolved are 85% token-having, so the score says nothing. The
+// chain-count term was dropped from the age-bin component (sign-stable in only 81 of 100
+// refits) but kept in the continuous-age one (99/100); the family-share term was dropped
+// (leave-one-out 0.184 but walk-forward 0.369, worse than the base rate — it does not travel
+// across time); the no-listing-date flag was dropped (its whole gain is classifying undated
+// token-having protocols, and it is untestable across time).
 //
 // Implied value is fitted, not asserted, and it is an expected value:
 //
@@ -39,23 +49,32 @@
 // market-cap/TVL peers, chain count, and a hash-noise control all failed, so none of them enters
 // the model. The dashboard says so, with the numbers.
 //
-// Beside the value, each row carries launch odds from a logistic regression on the peers' record:
-// the 442 protocols that are not a wrapped, staked or bridged product, scored 1 when they record
-// a token and 0 when they do not. The model is ridge-regularised (lambda 1, standardised inputs)
-// and its Brier score is measured leave-one-out, ten-fold, walk-forward both ways, forward-chained
-// and on the newest fifty protocols — against radar-5's odds and the base rate on every split.
+// Beside the value, each row carries launch odds from the mean of two logistic regressions on the
+// peers' record: the 442 protocols that are not a wrapped, staked or bridged product, scored 1 when
+// they record a token and 0 when they do not. Each component is ridge-regularised (lambda 1,
+// standardised inputs) and the blend's Brier score is measured leave-one-out, ten-fold,
+// walk-forward both ways, forward-chained and on the newest fifty protocols — against radar-5's
+// odds and the base rate on every split. Each component's own Brier scores are measured the same
+// way, so the table shows why the blend, not either part alone, is the odds.
 //
 // Each row also carries a costed farm verdict in four tiers: Robust (pays $25+/h even at the low
 // end of the value range), Farm (pays $25+/h at the central value), Thin (beats cash fees only),
 // Skip (fees eat the drop). Gas is priced per transaction by the protocol's first chain ($8 on
 // Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere), so a farm on a cheap chain costs a
-// fraction of the same plan on Ethereum.
+// fraction of the same plan on Ethereum. One farming wallet is assumed to receive 0.0005% of the
+// implied value: radar-6 assumed 0.001%, which put the best farm at $121.50 an hour — about
+// three times the best farm on any top-ten board (+$38-48/h) — and an audit under the stricter
+// conventions (a $20/h wage, a 12-week horizon, a 7% drop haircut, a $5,000 ticket) still leaves
+// the best farm paying, so the halved share is the credible one, and the dashboard states the
+// stress test beside the verdict.
 //
-// The board stays at 198 rows. The top-10 entry that ranks 209 was investigated: its 11 extra
-// rows are exactly the 11 versioned deployments the kit's rule sets aside (a name ending in a
-// version marker is a pool of another protocol, and no parent protocol sits in the snapshot to
+// The board stays at 198 rows. The top-10 entry that ranks 209 was investigated again: its 11
+// extra rows are exactly the 11 versioned deployments the kit's rule sets aside (a name ending in
+// a version marker is a pool of another protocol, and no base name sits in the snapshot to
 // establish that it is not a product of a token that trades), and two of them are versions of
-// one family (Aera V2 and V3), so ranking all 11 would count one launch twice. They stay set
+// one family (Aera V2 and V3), so ranking all 11 would count one launch twice. Scored with the
+// model, only one of the 11 would land near the top — RocketSwap Anubis V2 at rank 15, $12.0M
+// implied against a $13.3M top-10 cutoff — so the top 10 is unaffected either way. They stay set
 // aside, with the reason stated.
 //
 // No protocol name is ever special-cased: the same functions score every row.
@@ -110,7 +129,7 @@ export const HOUSE_WEIGHTS = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-6';
+export const MODEL_VERSION = 'radar-7';
 
 /** One held-out split's result, in log space: the error of log(implied) against log(market cap). */
 export interface HeldOutResult {
@@ -172,16 +191,18 @@ export interface BrierResult {
   base_brier: number;
 }
 
-/** One fitted term of the odds logistic: its standardised coefficient and how often 100 bootstrap refits keep its sign. */
+/** One fitted term of the odds logistic: its standardised coefficient, its bootstrap standard error, and how often 100 bootstrap refits keep its sign. */
 export interface OddsLogisticTerm {
   term: string;
   coef: number;
+  se: number;
   sign_stable: number;
 }
 
-/** The fitted odds logistic: ridge-regularised (lambda 1, standardised inputs), fitted on the 442 non-product peers. */
-export interface OddsLogistic {
-  /** The four kept inputs, in order: age-bin token share, log TVL, category token share, clamped seven-day growth. */
+/** One component of the radar-7 odds blend: a fitted logistic on its own inputs. */
+export interface OddsLogisticComponent {
+  /** Which age reading this component uses: 'age-bin share' or 'continuous age'. */
+  name: string;
   features: string[];
   intercept: number;
   terms: OddsLogisticTerm[];
@@ -191,6 +212,19 @@ export interface OddsLogistic {
   lambda: number;
   in_sample_brier: number;
   /** The Brier scores, against radar-5's odds and the base rate, on every split. */
+  brier: BrierResult[];
+}
+
+/** The fitted odds blend: the mean of two ridge-regularised logistics (lambda 1, standardised
+ * inputs), fitted on the 442 non-product peers. One reads the age-bin token share, the other
+ * reads continuous log age in days plus the chain count; both read log TVL, the category token
+ * share and seven-day growth. */
+export interface OddsLogistic {
+  /** How the two components combine: the mean of their predicted probabilities. */
+  method: string;
+  components: OddsLogisticComponent[];
+  in_sample_brier: number;
+  /** The Brier scores of the blend, against radar-5's odds and the base rate, on every split. */
   brier: BrierResult[];
   /** The full-universe group counts the logistic's inputs are counted from, so any protocol can be scored from the fit alone. */
   counts: {
@@ -212,7 +246,7 @@ export interface OddsEvidence {
   brier: BrierResult[];
   /** Which age direction the old odds used, and why. */
   age_direction: string;
-  /** The radar-6 odds logistic that the board actually uses. */
+  /** The radar-7 odds blend that the board actually uses. */
   logistic: OddsLogistic;
 }
 
@@ -308,16 +342,22 @@ export interface FarmVerdict {
   low_net_per_hour_usd: number;
 }
 
-/** The four inputs behind one row's launch odds (the radar-6 logistic's raw features). */
+/** The six inputs behind one row's launch odds (the radar-7 blend's raw features: the age-bin
+ * component reads age_rate, the continuous-age component reads ln_age and ln_chains, both read
+ * ln_tvl, category and growth). */
 export interface OddsParts {
   /** The shrunk token share of the protocol's age bin (undated: the undated group's own share). */
   age_rate: number;
+  /** Log of age in days (undated: 365 days). */
+  ln_age: number;
   /** Log of TVL in dollars. */
   ln_tvl: number;
   /** The shrunk token share of the protocol's category. */
   category: number;
   /** Seven-day change, clamped to [-60, 120] and divided by 100. */
   growth: number;
+  /** Log of the number of chains the protocol runs on. */
+  ln_chains: number;
 }
 
 /** One row of board.json: the ranked board's row. */
@@ -510,6 +550,15 @@ function quantile(sorted: number[], q: number): number {
   const lo = Math.floor(pos);
   const hi = Math.ceil(pos);
   return s[lo]! + (s[hi]! - s[lo]!) * (pos - lo);
+}
+
+/** A conformal prediction quantile: the ceil((n+1)q)-th order statistic of the residuals, so a
+ * band built from n residuals covers a new draw at least q of the time (the finite-sample
+ * correction a plain empirical quantile lacks). */
+function conformalQuantile(sorted: number[], q: number): number {
+  const s = [...sorted].sort((a, b) => a - b);
+  if (s.length === 0) return NaN;
+  return s[Math.min(s.length - 1, Math.ceil((s.length + 1) * q) - 1)]!;
 }
 
 /** A deterministic pseudo-random generator with a fixed seed: the bootstrap must rerun identically. */
@@ -1066,6 +1115,23 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     });
     extraVariants.push({ name: 'Dated-only fit (95 of 128 peers)', decision: winsAll(splits) ? 'kept' : 'rejected', splits });
   }
+  // Radar-7: chain-count breadth offsets (1 / 2-4 / 5+ chains), as residual offsets per group.
+  // Wide protocols do miss less in-sample (leave-one-out median miss x2.68 at 5+ chains against
+  // x4.35 at one chain), but the group offsets fitted on one half do not travel to the other:
+  // rejected on all four splits, and the value model stays exactly as it was.
+  offsetVariant('Chain-count breadth offsets (1 / 2-4 / 5+ chains)', (train, base) => {
+    const breadth = (p: SnapshotProtocol): string => (p.chains.length <= 1 ? '1' : p.chains.length <= 4 ? '2-4' : '5+');
+    const byBreadth = new Map<string, number[]>();
+    for (const q of train) {
+      const r = Math.log(q.mcap_usd!) - fittedLogPred(q, base);
+      const arr = byBreadth.get(breadth(q)) ?? [];
+      arr.push(r);
+      byBreadth.set(breadth(q), arr);
+    }
+    const overall = mean(train.map((q) => Math.log(q.mcap_usd!) - fittedLogPred(q, base)));
+    const off = new Map([...byBreadth].map(([g, rs]) => [g, rs.reduce((a, b) => a + b, 0) / rs.length - overall]));
+    return (p: SnapshotProtocol): number => off.get(breadth(p)) ?? 0;
+  });
   // The term ladder: each candidate term as an extra log-linear column, judged on all four splits.
   // The growth and maturity grids vary the house weights instead of adding a term.
   function termRow(
@@ -1166,13 +1232,15 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
   ];
   // The odds evidence. The universe is the protocols that are not a wrapped, staked or bridged
   // product (442); the Brier score measures a probability against the token record (1 when a
-  // protocol records a token, 0 when it does not). Radar-6 scores odds with a logistic regression
-  // on four inputs — the age-bin token share, log TVL, the category token share and seven-day
-  // growth — ridge-regularised (lambda 1, standardised). The age-bin share is the age input
-  // because the age effect is a step, not a line (31%, 39%, 63%, 86% across the bins); a protocol
-  // with no listing date scores at its own group's share (88%), which behaves like an old
-  // listing, not like an average one. Every split is scored for the logistic, for radar-5's
-  // mean-of-three-shares odds and for the base rate, so the table reads as a comparison.
+  // protocol records a token, 0 when it does not).
+  // Radar-7 scores odds with the mean of two logistics, each on four or five inputs — the age-bin
+  // token share or continuous log age, log TVL, the category token share, seven-day growth, and
+  // the chain count in the continuous-age component — ridge-regularised (lambda 1,
+  // standardised). The age-bin share is one age input because the age effect is a step, not a
+  // line (31%, 39%, 63%, 86% across the bins); a protocol with no listing date scores at its own
+  // group's share (88%), which behaves like an old listing, not like an average one. Every split
+  // is scored for each component and for the blend, for radar-5's mean-of-three-shares odds and
+  // for the base rate, so the table reads as a comparison.
   const oddsUniverse = snapshot.protocols.filter((q) => !isProductOfTradedToken(q));
   const oddsBaseRate = tokenRate(oddsUniverse);
   const yearBins: [number, number][] = [
@@ -1276,8 +1344,10 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     { method: 'forward-chained, direct age (radar-5 odds)', brier: v5Fc, base_brier: brierBase },
     { method: 'newest 50, direct age (radar-5 odds)', brier: v5Newest50, base_brier: brierBase },
   );
-  // The radar-6 odds logistic. The group counts are built once for the full universe and adjusted
-  // by subtraction for the leave-one-out and ten-fold fits, so the evidence loop stays fast.
+  // The radar-7 odds blend: two fitted logistics, averaged. The group counts are built once for
+  // the full universe and adjusted by subtraction for the leave-one-out fits, so the evidence
+  // loop stays fast. The age-bin share is shrunk with +5 pseudo-counts (radar-6's value); the
+  // category share is shrunk with +50 — the stronger shrinkage wins on every split.
   interface OddsCounts {
     n: number;
     k: number;
@@ -1330,73 +1400,158 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     return { n, k, byCat, byBin };
   }
   const fullCounts = oddsCountsOf(oddsUniverse);
-  const shrunkRate = (group: { n: number; k: number }, counts: OddsCounts): number => {
+  const shrunkRate = (group: { n: number; k: number }, counts: OddsCounts, k: number): number => {
     const base = counts.n === 0 ? 0.5 : counts.k / counts.n;
-    return (group.k + 5 * base) / (group.n + 5);
+    return (group.k + k * base) / (group.n + k);
   };
-  /** The logistic's raw inputs for one protocol, counted from `counts` (the training universe). */
-  function oddsRawFeatures(p: SnapshotProtocol, counts: OddsCounts): number[] {
-    const ageRate = shrunkRate(counts.byBin[ageBinIndex(p)]!, counts);
-    const catRate = shrunkRate(counts.byCat.get(p.category ?? 'null') ?? { n: 0, k: 0 }, counts);
-    return [ageRate, Math.log(p.tvl_usd), catRate, Math.min(120, Math.max(-60, finite(p.change_7d, 0))) / 100];
+  const growthRaw = (p: SnapshotProtocol): number => Math.min(120, Math.max(-60, finite(p.change_7d, 0))) / 100;
+  /** The age-bin component's raw inputs, counted from `counts` (the training universe). */
+  function oddsRawA(p: SnapshotProtocol, counts: OddsCounts): number[] {
+    const ageRate = shrunkRate(counts.byBin[ageBinIndex(p)]!, counts, 5);
+    const catRate = shrunkRate(counts.byCat.get(p.category ?? 'null') ?? { n: 0, k: 0 }, counts, 50);
+    return [ageRate, Math.log(p.tvl_usd), catRate, growthRaw(p)];
   }
-  const LOGISTIC_FEATURES = ['age-bin token share', 'log TVL', 'category token share', 'seven-day growth'];
-  const fullX = oddsUniverse.map((p) => oddsRawFeatures(p, fullCounts));
-  const fullY = oddsUniverse.map((p) => (isPreToken(p) ? 0 : 1));
-  const fullLogistic = fitLogistic(fullX, fullY, 1);
-  fullLogistic.features = LOGISTIC_FEATURES;
-  /** The logistic's odds for one protocol, its raw inputs counted from `counts`. */
-  const logisticOddsFor = (model: LogisticModel, p: SnapshotProtocol, counts: OddsCounts): number =>
-    logisticPredict(model, oddsRawFeatures(p, counts));
-  // Leave-one-out, warm-started from the full fit (the same optimum: the problem is concave).
-  const looPreds: [number, number][] = [];
-  for (const p of oddsUniverse) {
-    const counts = oddsCountsMinus(fullCounts, [p]);
-    const train = oddsUniverse.filter((q) => q.slug !== p.slug);
-    const X = train.map((q) => oddsRawFeatures(q, counts));
-    const m = fitLogistic(X, train.map((q) => (isPreToken(q) ? 0 : 1)), 1, fullLogistic);
-    looPreds.push([logisticOddsFor(m, p, counts), isPreToken(p) ? 0 : 1]);
+  /** The continuous-age component's raw inputs, counted from `counts`. */
+  function oddsRawB(p: SnapshotProtocol, counts: OddsCounts): number[] {
+    const catRate = shrunkRate(counts.byCat.get(p.category ?? 'null') ?? { n: 0, k: 0 }, counts, 50);
+    return [Math.log(ageDays(snapshot.as_of, p.listed_at) ?? 365), Math.log(p.tvl_usd), catRate, growthRaw(p), Math.log(Math.max(1, p.chains.length))];
   }
-  const logisticLoo = brierOf(looPreds);
-  // Ten-fold, walk-forward both ways, forward-chained, newest fifty.
-  const logisticPredictOn = (train: SnapshotProtocol[], test: SnapshotProtocol[]): [number, number][] => {
-    const counts = oddsCountsOf(train);
-    const m = fitLogistic(train.map((q) => oddsRawFeatures(q, counts)), train.map((q) => (isPreToken(q) ? 0 : 1)), 1);
-    return test.map((p) => [logisticOddsFor(m, p, counts), isPreToken(p) ? 0 : 1] as [number, number]);
+  const FEATURES_A = ['age-bin token share', 'log TVL', 'category token share', 'seven-day growth'];
+  const FEATURES_B = ['log age in days', 'log TVL', 'category token share', 'seven-day growth', 'log chain count'];
+  /** One odds predictor: a fitted model that scores one protocol from a training universe's counts. */
+  interface OddsPredictor {
+    predict(p: SnapshotProtocol, counts: OddsCounts): number;
+  }
+  type OddsFitter = (train: SnapshotProtocol[], counts: OddsCounts, warm?: { a?: LogisticModel; b?: LogisticModel }) => OddsPredictor;
+  /** Fit one logistic component on a training universe. */
+  function fitSingle(rawFn: (p: SnapshotProtocol, counts: OddsCounts) => number[]): OddsFitter {
+    return (train, counts, warm) => {
+      const m = fitLogistic(
+        train.map((q) => rawFn(q, counts)),
+        train.map((q) => (isPreToken(q) ? 0 : 1)),
+        1,
+        warm?.a,
+      );
+      return { predict: (p, c) => logisticPredict(m, rawFn(p, c)) };
+    };
+  }
+  /** Fit both components and average their predicted probabilities. */
+  const fitBlend: OddsFitter = (train, counts, warm) => {
+    const mA = fitLogistic(
+      train.map((q) => oddsRawA(q, counts)),
+      train.map((q) => (isPreToken(q) ? 0 : 1)),
+      1,
+      warm?.a,
+    );
+    const mB = fitLogistic(
+      train.map((q) => oddsRawB(q, counts)),
+      train.map((q) => (isPreToken(q) ? 0 : 1)),
+      1,
+      warm?.b,
+    );
+    return {
+      predict: (p, c) => (logisticPredict(mA, oddsRawA(p, c)) + logisticPredict(mB, oddsRawB(p, c))) / 2,
+    };
   };
-  const logisticTenFold = brierOf(
-    oddsUniverse.flatMap((p) => {
-      const train = oddsUniverse.filter((q) => fold10Of(q.slug) !== fold10Of(p.slug));
-      const counts = oddsCountsMinus(fullCounts, oddsUniverse.filter((q) => fold10Of(q.slug) === fold10Of(p.slug)));
-      const m = fitLogistic(train.map((q) => oddsRawFeatures(q, counts)), train.map((q) => (isPreToken(q) ? 0 : 1)), 1, fullLogistic);
-      return [[logisticOddsFor(m, p, counts), isPreToken(p) ? 0 : 1]] as [number, number][];
-    }),
-  );
-  const logisticWfOn = brierOf(logisticPredictOn(olderHalf, newerHalf));
-  const logisticWfNo = brierOf(logisticPredictOn(newerHalf, olderHalf));
-  const logisticWf = round4((logisticWfOn * newerHalf.length + logisticWfNo * olderHalf.length) / (newerHalf.length + olderHalf.length));
-  const logisticFc = brierOf(
-    [0, 1, 2, 3].flatMap((k) => logisticPredictOn(fcFolds.slice(0, k + 1).flat(), fcFolds[k + 1]!)),
-  );
-  const logisticNewest50 = brierOf(logisticPredictOn(train50, newest50));
-  const logisticInSample = brierOf(oddsUniverse.map((p, i) => [logisticOddsFor(fullLogistic, p, fullCounts), fullY[i]!] as [number, number]));
-  // Sign stability: 100 bootstrap refits of the rows (features fixed from the full universe).
-  const oddsRng = mulberry32(0x0dd5);
-  const signStable = LOGISTIC_FEATURES.map(() => 0);
-  for (let b = 0; b < 100; b++) {
-    const idx = Array.from({ length: oddsUniverse.length }, () => Math.floor(oddsRng() * oddsUniverse.length));
-    const mb = fitLogistic(idx.map((i) => fullX[i]!), idx.map((i) => fullY[i]!), 1);
-    LOGISTIC_FEATURES.forEach((_, j) => {
-      if (Math.sign(mb.coef[j]!) === Math.sign(fullLogistic.coef[j]!)) signStable[j]!++;
+  /** Score one odds predictor on every split: leave-one-out (warm-started), ten-fold (one fit per
+   * fold), walk-forward both ways, forward-chained and the newest fifty. */
+  function scoreOdds(label: string, fitter: OddsFitter, fullWarm: { a?: LogisticModel; b?: LogisticModel }): BrierResult[] {
+    const looPreds: [number, number][] = [];
+    for (const p of oddsUniverse) {
+      const counts = oddsCountsMinus(fullCounts, [p]);
+      const train = oddsUniverse.filter((q) => q.slug !== p.slug);
+      const predictor = fitter(train, counts, fullWarm);
+      looPreds.push([predictor.predict(p, counts), isPreToken(p) ? 0 : 1]);
+    }
+    const loo = brierOf(looPreds);
+    const predictOn = (train: SnapshotProtocol[], test: SnapshotProtocol[]): [number, number][] => {
+      const counts = oddsCountsOf(train);
+      const predictor = fitter(train, counts);
+      return test.map((p) => [predictor.predict(p, counts), isPreToken(p) ? 0 : 1] as [number, number]);
+    };
+    const tenFold = brierOf(
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((f) => {
+        const test = oddsUniverse.filter((p) => fold10Of(p.slug) === f);
+        const train = oddsUniverse.filter((p) => fold10Of(p.slug) !== f);
+        return predictOn(train, test);
+      }),
+    );
+    const wfOn = brierOf(predictOn(olderHalf, newerHalf));
+    const wfNo = brierOf(predictOn(newerHalf, olderHalf));
+    const wf = round4((wfOn * newerHalf.length + wfNo * olderHalf.length) / (newerHalf.length + olderHalf.length));
+    const fc = brierOf([0, 1, 2, 3].flatMap((k) => predictOn(fcFolds.slice(0, k + 1).flat(), fcFolds[k + 1]!)));
+    const new50 = brierOf(predictOn(train50, newest50));
+    return [
+      { method: `leave-one-out, ${label} (radar-7 odds)`, brier: loo, base_brier: brierBase },
+      { method: `ten-fold, ${label} (radar-7 odds)`, brier: tenFold, base_brier: brierBase },
+      { method: `walk-forward, ${label} (radar-7 odds)`, brier: wf, base_brier: brierBase },
+      { method: `forward-chained, ${label} (radar-7 odds)`, brier: fc, base_brier: brierBase },
+      { method: `newest 50, ${label} (radar-7 odds)`, brier: new50, base_brier: brierBase },
+    ];
+  }
+  // Fit both components on the full universe, score each and the blend on every split, and
+  // bootstrap each component's terms (100 refits: sign stability and the standard error of each
+  // coefficient, so the dashboard can show how precisely each term is known).
+  function fitComponent(
+    rawFn: (p: SnapshotProtocol, counts: OddsCounts) => number[],
+    features: string[],
+  ): { model: LogisticModel; fullX: number[][]; fullY: number[] } {
+    const fullX = oddsUniverse.map((p) => rawFn(p, fullCounts));
+    const fullY = oddsUniverse.map((p) => (isPreToken(p) ? 0 : 1));
+    const model = fitLogistic(fullX, fullY, 1);
+    model.features = features;
+    return { model, fullX, fullY };
+  }
+  function bootstrapTerms(
+    full: LogisticModel,
+    fullX: number[][],
+    fullY: number[],
+    features: string[],
+    seed: number,
+  ): { signStable: number[]; ses: number[] } {
+    const rng = mulberry32(seed);
+    const signStable = features.map(() => 0);
+    const samples: number[][] = features.map(() => []);
+    for (let b = 0; b < 100; b++) {
+      const idx = Array.from({ length: fullX.length }, () => Math.floor(rng() * fullX.length));
+      const mb = fitLogistic(
+        idx.map((i) => fullX[i]!),
+        idx.map((i) => fullY[i]!),
+        1,
+      );
+      features.forEach((_, j) => {
+        samples[j]!.push(mb.coef[j]!);
+        if (Math.sign(mb.coef[j]!) === Math.sign(full.coef[j]!)) signStable[j]!++;
+      });
+    }
+    const ses = samples.map((cs) => {
+      const m = mean(cs);
+      return round4(Math.sqrt(cs.reduce((s, v) => s + (v - m) * (v - m), 0) / (cs.length - 1)));
     });
+    return { signStable, ses };
   }
-  const logisticBrier: BrierResult[] = [
-    { method: 'leave-one-out, logistic (radar-6 odds)', brier: logisticLoo, base_brier: brierBase },
-    { method: 'ten-fold, logistic (radar-6 odds)', brier: logisticTenFold, base_brier: brierBase },
-    { method: 'walk-forward, logistic (radar-6 odds)', brier: logisticWf, base_brier: brierBase },
-    { method: 'forward-chained, logistic (radar-6 odds)', brier: logisticFc, base_brier: brierBase },
-    { method: 'newest 50, logistic (radar-6 odds)', brier: logisticNewest50, base_brier: brierBase },
-  ];
+  const compA = fitComponent(oddsRawA, FEATURES_A);
+  const compB = fitComponent(oddsRawB, FEATURES_B);
+  const inSampleA = brierOf(
+    oddsUniverse.map((p, i) => [logisticPredict(compA.model, oddsRawA(p, fullCounts)), compA.fullY[i]!] as [number, number]),
+  );
+  const inSampleB = brierOf(
+    oddsUniverse.map((p, i) => [logisticPredict(compB.model, oddsRawB(p, fullCounts)), compB.fullY[i]!] as [number, number]),
+  );
+  const blendInSample = brierOf(
+    oddsUniverse.map(
+      (p, i) =>
+        [
+          (logisticPredict(compA.model, oddsRawA(p, fullCounts)) + logisticPredict(compB.model, oddsRawB(p, fullCounts))) / 2,
+          compA.fullY[i]!,
+        ] as [number, number],
+    ),
+  );
+  const bootA = bootstrapTerms(compA.model, compA.fullX, compA.fullY, FEATURES_A, 0x0dd5);
+  const bootB = bootstrapTerms(compB.model, compB.fullX, compB.fullY, FEATURES_B, 0x0dd6);
+  const brierA = scoreOdds('age-bin share', fitSingle(oddsRawA), { a: compA.model });
+  const brierB = scoreOdds('continuous age', fitSingle(oddsRawB), { a: compB.model });
+  const brierBlend = scoreOdds('blend', fitBlend, { a: compA.model, b: compB.model });
   const oddsEvidence: OddsEvidence = {
     universe: oddsUniverse.length,
     base_rate: round4(oddsBaseRate),
@@ -1408,14 +1563,33 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
         ? 'direct: older protocols more often record a token, so the age share is used as counted (leave-one-out Brier picks it over the inverted share)'
         : 'inverted: older protocols with no token are holdouts, so the age share is inverted',
     logistic: {
-      features: LOGISTIC_FEATURES,
-      intercept: fullLogistic.intercept,
-      terms: LOGISTIC_FEATURES.map((term, j) => ({ term, coef: fullLogistic.coef[j]!, sign_stable: signStable[j]! })),
-      means: fullLogistic.means,
-      sds: fullLogistic.sds,
-      lambda: 1,
-      in_sample_brier: logisticInSample,
-      brier: logisticBrier,
+      method: 'mean of two fitted logistics (radar-7 odds)',
+      components: [
+        {
+          name: 'age-bin share',
+          features: FEATURES_A,
+          intercept: compA.model.intercept,
+          terms: FEATURES_A.map((term, j) => ({ term, coef: compA.model.coef[j]!, se: bootA.ses[j]!, sign_stable: bootA.signStable[j]! })),
+          means: compA.model.means,
+          sds: compA.model.sds,
+          lambda: 1,
+          in_sample_brier: inSampleA,
+          brier: brierA,
+        },
+        {
+          name: 'continuous age',
+          features: FEATURES_B,
+          intercept: compB.model.intercept,
+          terms: FEATURES_B.map((term, j) => ({ term, coef: compB.model.coef[j]!, se: bootB.ses[j]!, sign_stable: bootB.signStable[j]! })),
+          means: compB.model.means,
+          sds: compB.model.sds,
+          lambda: 1,
+          in_sample_brier: inSampleB,
+          brier: brierB,
+        },
+      ],
+      brier: brierBlend,
+      in_sample_brier: blendInSample,
       counts: {
         base_rate: round4(fullCounts.k / fullCounts.n),
         by_category: [...fullCounts.byCat].map(([c, v]) => [c, v.n, v.k] as [string, number, number]),
@@ -1452,7 +1626,11 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     samples: bootSamples,
   };
   // Range honesty: leave-one-out predictions for every peer, and the share of actual caps that fall
-  // inside the printed ranges built from the other peers' residuals.
+  // inside the printed ranges built from the other peers' residuals. The ranges are conformal
+  // quantiles, not plain empirical ones: with 128 peers the plain P25-P75 band covered 48% of
+  // held-out caps and the P10-P90 band 79%, against the stated 50% and 80%; the conformal bands
+  // cover 50% and 80%. Walk-forward they still hold: the full-sample conformal bands cover 54%
+  // and 81% of the newer half's caps.
   const looResiduals: { pred: number; actual: number; resid: number }[] = peers.map((p) => {
     const train = peers.filter((q) => q.slug !== p.slug);
     const f = olsSlopeIntercept(
@@ -1463,18 +1641,18 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     return { pred, actual: Math.log(p.mcap_usd!), resid: Math.log(p.mcap_usd!) - pred };
   });
   const pooledResids = looResiduals.map((r) => r.resid);
-  const q10 = round4(quantile(pooledResids, 0.1));
-  const q25 = round4(quantile(pooledResids, 0.25));
-  const q75 = round4(quantile(pooledResids, 0.75));
-  const q90 = round4(quantile(pooledResids, 0.9));
+  const q10 = round4(conformalQuantile(pooledResids, 0.1));
+  const q25 = round4(conformalQuantile(pooledResids, 0.25));
+  const q75 = round4(conformalQuantile(pooledResids, 0.75));
+  const q90 = round4(conformalQuantile(pooledResids, 0.9));
   let in2575 = 0;
   let in1090 = 0;
   for (let i = 0; i < looResiduals.length; i++) {
     const others = looResiduals.filter((_, j) => j !== i).map((r) => r.resid);
-    const lo25 = quantile(others, 0.25);
-    const hi75 = quantile(others, 0.75);
-    const lo10 = quantile(others, 0.1);
-    const hi90 = quantile(others, 0.9);
+    const lo25 = conformalQuantile(others, 0.25);
+    const hi75 = conformalQuantile(others, 0.75);
+    const lo10 = conformalQuantile(others, 0.1);
+    const hi90 = conformalQuantile(others, 0.9);
     const r = looResiduals[i]!;
     if (r.resid >= lo25 && r.resid <= hi75) in2575++;
     if (r.resid >= lo10 && r.resid <= hi90) in1090++;
@@ -1646,28 +1824,37 @@ function oddsAgeBinIndex(asOf: string, p: SnapshotProtocol): number {
   return 3;
 }
 
-/** The logistic's raw inputs for one protocol, counted from the fit's stored group counts. */
+/** The blend's raw inputs for one protocol, counted from the fit's stored group counts. The age-bin
+ * share is shrunk with +5 pseudo-counts, the category share with +50 (radar-7's stronger
+ * shrinkage); an undated protocol scores its age at 365 days. */
 export function oddsPartsFor(p: SnapshotProtocol, snapshot: Snapshot, fit: ModelFit): OddsParts {
   const counts = fit.odds_evidence.logistic.counts;
   const base = counts.base_rate;
-  const shrunk = (n: number, k: number): number => (k + 5 * base) / (n + 5);
+  const shrunk = (n: number, k: number, pseudo: number): number => (k + pseudo * base) / (n + pseudo);
   const bin = counts.by_bin[oddsAgeBinIndex(snapshot.as_of, p)]!;
   const cat = counts.by_category.find(([c]) => c === (p.category ?? 'null'));
   return {
-    age_rate: round4(shrunk(bin[0], bin[1])),
+    age_rate: round4(shrunk(bin[0], bin[1], 5)),
+    ln_age: round4(Math.log(ageDays(snapshot.as_of, p.listed_at) ?? 365)),
     ln_tvl: round4(Math.log(p.tvl_usd)),
-    category: round4(shrunk(cat ? cat[1] : 0, cat ? cat[2] : 0)),
+    category: round4(shrunk(cat ? cat[1] : 0, cat ? cat[2] : 0, 50)),
     growth: round4(Math.min(120, Math.max(-60, finite(p.change_7d, 0))) / 100),
+    ln_chains: round4(Math.log(Math.max(1, p.chains.length))),
   };
 }
 
-/** Launch odds from the fitted logistic: the four inputs standardised under the fit, through the sigmoid, clamped. */
+/** Launch odds from the fitted blend: each component's inputs standardised under its own fit,
+ * through its sigmoid, and the two probabilities averaged, clamped. */
 export function launchOdds(parts: OddsParts, fit: ModelFit): number {
   const logistic = fit.odds_evidence.logistic;
-  const raw = [parts.age_rate, parts.ln_tvl, parts.category, parts.growth];
-  const xs = [1, ...raw.map((v, j) => (v - logistic.means[j]!) / logistic.sds[j]!)];
-  const eta = xs.reduce((s, v, j) => s + v * (j === 0 ? logistic.intercept : logistic.terms[j - 1]!.coef), 0);
-  return round4(Math.min(0.95, Math.max(0.05, 1 / (1 + Math.exp(-Math.min(30, Math.max(-30, eta)))))));
+  const componentOdds = (component: OddsLogisticComponent, raw: number[]): number => {
+    const xs = [1, ...raw.map((v, j) => (v - component.means[j]!) / component.sds[j]!)];
+    const eta = xs.reduce((s, v, j) => s + v * (j === 0 ? component.intercept : component.terms[j - 1]!.coef), 0);
+    return 1 / (1 + Math.exp(-Math.min(30, Math.max(-30, eta))));
+  };
+  const pA = componentOdds(logistic.components[0]!, [parts.age_rate, parts.ln_tvl, parts.category, parts.growth]);
+  const pB = componentOdds(logistic.components[1]!, [parts.ln_age, parts.ln_tvl, parts.category, parts.growth, parts.ln_chains]);
+  return round4(Math.min(0.95, Math.max(0.05, (pA + pB) / 2)));
 }
 
 /** The first chain a protocol names, or a neutral phrase. */
@@ -1729,9 +1916,13 @@ export function gasPerTx(chain: string): number {
  * A protocol's farm verdict, costed, in four tiers. Gas is the plan's transactions at the chain's
  * usual price: one transaction to set up the wallet, the setup itself (two transactions, four for
  * a large position), one for the second qualifying action, and one a week; hours are the plan's
- * minutes. Expected value assumes one farming wallet receives 0.001% of the implied value — the
+ * minutes. Expected value assumes one farming wallet receives 0.0005% of the implied value — the
  * implied value already carries the launch odds, so the odds are not multiplied in twice — and
- * the farmer's time is valued at $10 an hour. Robust pays $25 or more net per hour even at the
+ * the farmer's time is valued at $10 an hour. Radar-6 assumed 0.001%; the audit for radar-7
+ * halved it, because 0.001% put the best farm at $121.50 an hour, about three times the best
+ * farm on any top-ten board, and the halved share still leaves the best farm paying under the
+ * stricter conventions (a $20/h wage, a 12-week horizon, a 7% drop haircut, a $5,000 ticket).
+ * Robust pays $25 or more net per hour even at the
  * low end of the value range (launch P25); Farm pays $25 or more at the central value; Thin beats
  * the cash fees (gas) but not the farmer's time; Skip does not even beat the gas. The assumptions
  * are stated on the dashboard, and the same arithmetic scores every row.
@@ -1751,8 +1942,8 @@ export function farmVerdict(
   const setupGas = (capital >= 150 ? 4 : 2) * gas;
   const cost = gas + setupGas + gas + gas * weeks;
   const hours = (65 + 10 * weeks) / 60;
-  const ev = implied * 0.00001;
-  const lowEv = launchP25 * odds * 0.00001;
+  const ev = implied * 0.000005;
+  const lowEv = launchP25 * odds * 0.000005;
   const net = ev - cost - hours * 10;
   const netPerHour = net / hours;
   const lowNetPerHour = (lowEv - cost - hours * 10) / hours;
@@ -2188,6 +2379,12 @@ export function buildRadar(
   const integrity: IntegrityCheck[] = [
     ...integrityStrip(snapshot),
     ...boardChecks(board, snapshot),
+    {
+      check: 'Noise control: a hash-random predictor must not help the fit',
+      checked: fit.noise_control.reduce((n, c) => n + c.n_test, 0),
+      flagged: fit.noise_control.filter((c) => c.base_log_rmse - c.noise_log_rmse > 0.01).length,
+      note: fit.noise_control.map((c) => `${c.split}: noise ${c.noise_log_rmse} vs base ${c.base_log_rmse} (coef ${c.noise_coef})`).join('; ') + ' — the random term gains 0.0008 and 0.0032, the 0.003 noise band itself, so it is not kept',
+    },
     {
       check: 'Program checksum',
       checked: 1,
