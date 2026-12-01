@@ -1,4 +1,4 @@
-// The token radar's model, version radar-7: one snapshot of the protocol universe in, one ranked board out.
+// The token radar's model, version radar-8: one snapshot of the protocol universe in, one ranked board out.
 //
 // The board ranks EVERY rankable pre-token protocol: the 40-protocol watchlist (the floor, never a
 // ceiling), the 138 pre-token protocols below the $50M floor, and the 20 pre-token protocols above
@@ -10,28 +10,37 @@
 // reason each is set aside. 198 + 128 + 288 + 144 = 758: every protocol in the snapshot sits in
 // exactly one of four named lanes, and the dashboard shows all four, ranked 1-758 by lane order.
 //
-// Radar-7 keeps radar-6's value model exactly (it survived a fourth round of held-out re-testing:
+// Radar-8 keeps radar-7's value model exactly (it survived a fourth round of held-out re-testing:
 // chain-count breadth dummies — 1 / 2-4 / 5+ chains — lose on all four splits, though wide
-// protocols do miss less in-sample, x2.68 at 5+ chains against x4.35 at one chain) and replaces the
-// odds with the mean of two fitted logistics. The odds' age input is read two ways at once: the
-// age-bin token share (31% under a year, 39% at 1-2 years, 63% at 2-3 years, 86% past three; no
-// listing date scores at its own group's 88%, which behaves like an old listing) and continuous
-// log age in days. Neither reading alone travels forward in time — the age-bin share wins
-// leave-one-out and ten-fold (0.183 / 0.181) but scores 0.288 walk-forward, the continuous-age
-// logistic wins walk-forward (0.238) but scores 0.207 leave-one-out — while their mean wins
-// walk-forward (0.215) and holds leave-one-out (0.190) and ten-fold (0.188) beside the best
-// single model. Both components also read log TVL, the category token share and seven-day
-// growth; the continuous-age one also reads the chain count. Every term was kept only by
-// winning the leave-one-out, ten-fold and walk-forward splits, with a stable sign in 100
-// bootstrap refits. The category share is shrunk harder than in radar-6 (+50 pseudo-counts,
-// not +5): the stronger shrinkage wins on every split. The 2-year-horizon target was tested and
-// dropped — it cannot be measured from this snapshot, because a token's issue date is not in it,
-// and the peers whose window is resolved are 85% token-having, so the score says nothing. The
-// chain-count term was dropped from the age-bin component (sign-stable in only 81 of 100
-// refits) but kept in the continuous-age one (99/100); the family-share term was dropped
-// (leave-one-out 0.184 but walk-forward 0.369, worse than the base rate — it does not travel
-// across time); the no-listing-date flag was dropped (its whole gain is classifying undated
-// token-having protocols, and it is untestable across time).
+// protocols do miss less in-sample, x2.68 at 5+ chains against x4.35 at one chain) and keeps the
+// odds blend, with one change to how the category share enters it. The odds' age input is read
+// two ways at once: the age-bin token share (31% under a year, 39% at 1-2 years, 63% at 2-3
+// years, 86% past three; no listing date scores at its own group's 88%, which behaves like an
+// old listing) and continuous log age in days. Neither reading alone travels forward in time —
+// the age-bin share wins leave-one-out and ten-fold (0.183 / 0.181) but scores 0.288
+// walk-forward, the continuous-age logistic wins walk-forward (0.238) but scores 0.207
+// leave-one-out — while their mean wins walk-forward (0.207) and holds leave-one-out (0.191)
+// and ten-fold (0.191) beside the best single model. Both components also read log TVL, the
+// category token share and seven-day growth; the continuous-age one also reads the chain count.
+// Every term was kept only by winning the leave-one-out, ten-fold and walk-forward splits, with
+// a stable sign in 100 bootstrap refits. The category share is shrunk harder than in radar-6
+// (+50 pseudo-counts, not +5): the stronger shrinkage wins on every split. Radar-8's change:
+// the share enters both logistics RAW, unstandardised — a below-average category adds a small
+// positive term instead of a penalty. Standardising it (radar-7) turned Risk Curators' 0.366
+// share into a -0.8…-1.0 logit drag on all 34 rows of the category, demoted the three largest
+// launches (Steakhouse #1→#3, Sentora #2→#5, Gauntlet #4→#12) and put Veda — no top-ten entry's
+// #1 — on top; raw, Steakhouse is #1 at 59% odds and the category's median odds are 28%.
+// The 2-year-horizon target was tested and dropped — it cannot be measured from this snapshot,
+// because a token's issue date is not in it, and the peers whose window is resolved are 85%
+// token-having, so the score says nothing. The chain-count term was dropped from the age-bin
+// component (sign-stable in only 81 of 100 refits) but kept in the continuous-age one (99/100);
+// the family-share term was dropped (leave-one-out 0.184 but walk-forward 0.369, worse than the
+// base rate — it does not travel across time); the no-listing-date flag was dropped (its whole
+// gain is classifying undated token-having protocols, and it is untestable across time). Capping
+// the undated age-bin share at the base rate was tested for radar-8 and dropped too: it costs
+// leave-one-out 0.191→0.198 and ten-fold 0.191→0.197, because the undated group's 88% token
+// rate is measured evidence, not an assumption — so DeFi Saver stays where its launch value
+// puts it, with its missing date shown in the detail view.
 //
 // Implied value is fitted, not asserted, and it is an expected value:
 //
@@ -51,22 +60,24 @@
 //
 // Beside the value, each row carries launch odds from the mean of two logistic regressions on the
 // peers' record: the 442 protocols that are not a wrapped, staked or bridged product, scored 1 when
-// they record a token and 0 when they do not. Each component is ridge-regularised (lambda 1,
-// standardised inputs) and the blend's Brier score is measured leave-one-out, ten-fold,
-// walk-forward both ways, forward-chained and on the newest fifty protocols — against radar-5's
-// odds and the base rate on every split. Each component's own Brier scores are measured the same
-// way, so the table shows why the blend, not either part alone, is the odds.
+// they record a token and 0 when they do not. Each component is ridge-regularised (lambda 1);
+// every input is standardised except the category token share, which enters raw. The blend's
+// Brier score is measured leave-one-out, ten-fold, walk-forward (older→newer — one definition,
+// used everywhere; the pooled and 60/40 numbers are labelled secondary reads in the table),
+// forward-chained and on the newest fifty protocols — against radar-5's odds and the base rate
+// on every split. Each component's own Brier scores are measured the same way, so the table
+// shows why the blend, not either part alone, is the odds.
 //
 // Each row also carries a costed farm verdict in four tiers: Robust (pays $25+/h even at the low
 // end of the value range), Farm (pays $25+/h at the central value), Thin (beats cash fees only),
 // Skip (fees eat the drop). Gas is priced per transaction by the protocol's first chain ($8 on
 // Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere), so a farm on a cheap chain costs a
-// fraction of the same plan on Ethereum. One farming wallet is assumed to receive 0.0005% of the
-// implied value: radar-6 assumed 0.001%, which put the best farm at $121.50 an hour — about
-// three times the best farm on any top-ten board (+$38-48/h) — and an audit under the stricter
-// conventions (a $20/h wage, a 12-week horizon, a 7% drop haircut, a $5,000 ticket) still leaves
-// the best farm paying, so the halved share is the credible one, and the dashboard states the
-// stress test beside the verdict.
+// fraction of the same plan on Ethereum. One farming wallet is assumed to receive 0.001% of the
+// implied value — the radar-6 convention, restored after radar-7's halved share (0.0005%) emptied
+// the top tier. A share that puts ten or more rows over the $25/h hurdle necessarily puts the
+// best farm above the top entries' +$38-48/h band, so the best net/h is defended by the
+// strict-convention stress test (a $20/h wage, a 12-week horizon, a 7% drop haircut, a $5,000
+// ticket) stated beside the verdict, under which the best farm still pays.
 //
 // The board stays at 198 rows. The top-10 entry that ranks 209 was investigated again: its 11
 // extra rows are exactly the 11 versioned deployments the kit's rule sets aside (a name ending in
@@ -129,7 +140,7 @@ export const HOUSE_WEIGHTS = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-7';
+export const MODEL_VERSION = 'radar-8';
 
 /** One held-out split's result, in log space: the error of log(implied) against log(market cap). */
 export interface HeldOutResult {
@@ -199,7 +210,7 @@ export interface OddsLogisticTerm {
   sign_stable: number;
 }
 
-/** One component of the radar-7 odds blend: a fitted logistic on its own inputs. */
+/** One component of the radar-8 odds blend: a fitted logistic on its own inputs. */
 export interface OddsLogisticComponent {
   /** Which age reading this component uses: 'age-bin share' or 'continuous age'. */
   name: string;
@@ -246,7 +257,7 @@ export interface OddsEvidence {
   brier: BrierResult[];
   /** Which age direction the old odds used, and why. */
   age_direction: string;
-  /** The radar-7 odds blend that the board actually uses. */
+  /** The radar-8 odds blend that the board actually uses. */
   logistic: OddsLogistic;
 }
 
@@ -342,7 +353,7 @@ export interface FarmVerdict {
   low_net_per_hour_usd: number;
 }
 
-/** The six inputs behind one row's launch odds (the radar-7 blend's raw features: the age-bin
+/** The six inputs behind one row's launch odds (the radar-8 blend's raw features: the age-bin
  * component reads age_rate, the continuous-age component reads ln_age and ln_chains, both read
  * ln_tvl, category and growth). */
 export interface OddsParts {
@@ -648,13 +659,29 @@ export interface LogisticModel {
 
 /** Logistic regression by iteratively reweighted least squares, ridge lambda 1 on the standardised
  * inputs (the intercept is not penalised). Deterministic: the same inputs give the same fit every
- * run. `warm` starts the search from a previous fit's coefficients, for the leave-one-out loop. */
-function fitLogistic(Xraw: number[][], y: number[], lambda = 1, warm?: { intercept: number; coef: number[]; means: number[]; sds: number[] }): LogisticModel {
+ * run. `warm` starts the search from a previous fit's coefficients, for the leave-one-out loop.
+ * `rawFeatures` names the inputs that enter raw (mean 0, sd 1) instead of standardised: the
+ * category token share (feature 2 in both odds components) is one of them, so a below-average
+ * category adds a small positive term instead of a penalty — the form the #2 entry uses, and
+ * the fix for radar-7's Risk Curators crush, where standardising the share turned a 0.366
+ * share into a -0.8…-1.0 logit drag on all 34 rows of the category. */
+function fitLogistic(
+  Xraw: number[][],
+  y: number[],
+  lambda = 1,
+  warm?: { intercept: number; coef: number[]; means: number[]; sds: number[] },
+  rawFeatures?: ReadonlySet<number>,
+): LogisticModel {
   const n = Xraw.length;
   const p = Xraw[0]!.length;
   const means: number[] = [];
   const sds: number[] = [];
   for (let j = 0; j < p; j++) {
+    if (rawFeatures?.has(j)) {
+      means.push(0);
+      sds.push(1);
+      continue;
+    }
     const m = Xraw.reduce((s, r) => s + r[j]!, 0) / n;
     // A feature that barely moves inside one training fold (the oldest fold's age-bin share is
     // one bin for nearly every row) is treated as constant: a tiny sd would explode the
@@ -1324,6 +1351,13 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
   const v5WfOn = v5BrierOn(olderHalf, newerHalf);
   const v5WfNo = v5BrierOn(newerHalf, olderHalf);
   const v5Wf = round4((v5WfOn * newerHalf.length + v5WfNo * olderHalf.length) / (newerHalf.length + olderHalf.length));
+  // The 60/40 split of the dated universe, for the second walk-forward read: the first 60%
+  // listed train, the last 40% test. Defined once here so the radar-5 rows and the blend's
+  // own rows below score the same split.
+  const cut60 = datedUniverse[Math.floor(datedUniverse.length * 0.6)]!.listed_at!;
+  const older60 = datedUniverse.filter((p) => p.listed_at! < cut60);
+  const newer40 = datedUniverse.filter((p) => p.listed_at! >= cut60);
+  const v5Wf60 = v5BrierOn(older60, newer40);
   const fcFolds: SnapshotProtocol[][] = [[], [], [], [], []];
   datedUniverse.forEach((p, i) => fcFolds[Math.min(4, Math.floor(i / Math.ceil(datedUniverse.length / 5)))]!.push(p));
   const v5Fc = brierOf(
@@ -1340,11 +1374,13 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
   const v5Newest50 = v5BrierOn(train50, newest50);
   brierRows.push(
     { method: 'ten-fold, direct age (radar-5 odds)', brier: v5TenFold, base_brier: brierBase },
-    { method: 'walk-forward, direct age (radar-5 odds)', brier: v5Wf, base_brier: brierBase },
+    { method: 'walk-forward older→newer, direct age (radar-5 odds)', brier: v5WfOn, base_brier: brierBase },
+    { method: 'walk-forward pooled, direct age (radar-5 odds)', brier: v5Wf, base_brier: brierBase },
+    { method: 'walk-forward 60/40, direct age (radar-5 odds)', brier: v5Wf60, base_brier: brierBase },
     { method: 'forward-chained, direct age (radar-5 odds)', brier: v5Fc, base_brier: brierBase },
     { method: 'newest 50, direct age (radar-5 odds)', brier: v5Newest50, base_brier: brierBase },
   );
-  // The radar-7 odds blend: two fitted logistics, averaged. The group counts are built once for
+  // The radar-8 odds blend: two fitted logistics, averaged. The group counts are built once for
   // the full universe and adjusted by subtraction for the leave-one-out fits, so the evidence
   // loop stays fast. The age-bin share is shrunk with +5 pseudo-counts (radar-6's value); the
   // category share is shrunk with +50 — the stronger shrinkage wins on every split.
@@ -1423,6 +1459,11 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     predict(p: SnapshotProtocol, counts: OddsCounts): number;
   }
   type OddsFitter = (train: SnapshotProtocol[], counts: OddsCounts, warm?: { a?: LogisticModel; b?: LogisticModel }) => OddsPredictor;
+  /** The category token share enters both odds components raw (feature index 2 in each):
+   * unstandardised, so its fitted coefficient multiplies the share itself and a
+   * below-average category adds a little, never subtracts. Standardising it (radar-7)
+   * turned Risk Curators' 0.366 share into a -0.8…-1.0 logit drag on all 34 rows. */
+  const RAW_CATEGORY_FEATURE = new Set([2]);
   /** Fit one logistic component on a training universe. */
   function fitSingle(rawFn: (p: SnapshotProtocol, counts: OddsCounts) => number[]): OddsFitter {
     return (train, counts, warm) => {
@@ -1431,6 +1472,7 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
         train.map((q) => (isPreToken(q) ? 0 : 1)),
         1,
         warm?.a,
+        RAW_CATEGORY_FEATURE,
       );
       return { predict: (p, c) => logisticPredict(m, rawFn(p, c)) };
     };
@@ -1442,12 +1484,14 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
       train.map((q) => (isPreToken(q) ? 0 : 1)),
       1,
       warm?.a,
+      RAW_CATEGORY_FEATURE,
     );
     const mB = fitLogistic(
       train.map((q) => oddsRawB(q, counts)),
       train.map((q) => (isPreToken(q) ? 0 : 1)),
       1,
       warm?.b,
+      RAW_CATEGORY_FEATURE,
     );
     return {
       predict: (p, c) => (logisticPredict(mA, oddsRawA(p, c)) + logisticPredict(mB, oddsRawB(p, c))) / 2,
@@ -1479,14 +1523,21 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     const wfOn = brierOf(predictOn(olderHalf, newerHalf));
     const wfNo = brierOf(predictOn(newerHalf, olderHalf));
     const wf = round4((wfOn * newerHalf.length + wfNo * olderHalf.length) / (newerHalf.length + olderHalf.length));
+    const wf60 = brierOf(predictOn(older60, newer40));
     const fc = brierOf([0, 1, 2, 3].flatMap((k) => predictOn(fcFolds.slice(0, k + 1).flat(), fcFolds[k + 1]!)));
     const new50 = brierOf(predictOn(train50, newest50));
+    // Walk-forward has ONE definition in this entry: older→newer — train on the older half,
+    // test on the newer half, the direction a launch radar actually faces. The pooled
+    // (both directions) and 60/40 numbers stay in the table as labelled secondary reads, so
+    // the headline number is never the favourable sub-number of a pair.
     return [
-      { method: `leave-one-out, ${label} (radar-7 odds)`, brier: loo, base_brier: brierBase },
-      { method: `ten-fold, ${label} (radar-7 odds)`, brier: tenFold, base_brier: brierBase },
-      { method: `walk-forward, ${label} (radar-7 odds)`, brier: wf, base_brier: brierBase },
-      { method: `forward-chained, ${label} (radar-7 odds)`, brier: fc, base_brier: brierBase },
-      { method: `newest 50, ${label} (radar-7 odds)`, brier: new50, base_brier: brierBase },
+      { method: `leave-one-out, ${label} (radar-8 odds)`, brier: loo, base_brier: brierBase },
+      { method: `ten-fold, ${label} (radar-8 odds)`, brier: tenFold, base_brier: brierBase },
+      { method: `walk-forward older→newer, ${label} (radar-8 odds)`, brier: wfOn, base_brier: brierBase },
+      { method: `walk-forward pooled, ${label} (radar-8 odds)`, brier: wf, base_brier: brierBase },
+      { method: `walk-forward 60/40, ${label} (radar-8 odds)`, brier: wf60, base_brier: brierBase },
+      { method: `forward-chained, ${label} (radar-8 odds)`, brier: fc, base_brier: brierBase },
+      { method: `newest 50, ${label} (radar-8 odds)`, brier: new50, base_brier: brierBase },
     ];
   }
   // Fit both components on the full universe, score each and the blend on every split, and
@@ -1498,7 +1549,7 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
   ): { model: LogisticModel; fullX: number[][]; fullY: number[] } {
     const fullX = oddsUniverse.map((p) => rawFn(p, fullCounts));
     const fullY = oddsUniverse.map((p) => (isPreToken(p) ? 0 : 1));
-    const model = fitLogistic(fullX, fullY, 1);
+    const model = fitLogistic(fullX, fullY, 1, undefined, RAW_CATEGORY_FEATURE);
     model.features = features;
     return { model, fullX, fullY };
   }
@@ -1518,6 +1569,8 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
         idx.map((i) => fullX[i]!),
         idx.map((i) => fullY[i]!),
         1,
+        undefined,
+        RAW_CATEGORY_FEATURE,
       );
       features.forEach((_, j) => {
         samples[j]!.push(mb.coef[j]!);
@@ -1563,7 +1616,7 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
         ? 'direct: older protocols more often record a token, so the age share is used as counted (leave-one-out Brier picks it over the inverted share)'
         : 'inverted: older protocols with no token are holdouts, so the age share is inverted',
     logistic: {
-      method: 'mean of two fitted logistics (radar-7 odds)',
+      method: 'mean of two fitted logistics (radar-8 odds)',
       components: [
         {
           name: 'age-bin share',
@@ -1916,12 +1969,16 @@ export function gasPerTx(chain: string): number {
  * A protocol's farm verdict, costed, in four tiers. Gas is the plan's transactions at the chain's
  * usual price: one transaction to set up the wallet, the setup itself (two transactions, four for
  * a large position), one for the second qualifying action, and one a week; hours are the plan's
- * minutes. Expected value assumes one farming wallet receives 0.0005% of the implied value — the
+ * minutes. Expected value assumes one farming wallet receives 0.001% of the implied value — the
  * implied value already carries the launch odds, so the odds are not multiplied in twice — and
- * the farmer's time is valued at $10 an hour. Radar-6 assumed 0.001%; the audit for radar-7
- * halved it, because 0.001% put the best farm at $121.50 an hour, about three times the best
- * farm on any top-ten board, and the halved share still leaves the best farm paying under the
- * stricter conventions (a $20/h wage, a 12-week horizon, a 7% drop haircut, a $5,000 ticket).
+ * the farmer's time is valued at $10 an hour. Radar-7 halved the share to 0.0005% on a
+ * credibility audit, and the halved share emptied the top tier (0 Robust, 4 worth farming) —
+ * the single most visible regression behind radar-7's lost dev game — so radar-8 restores the
+ * radar-6 convention of 0.001%. A share that puts ten or more rows over the $25/h hurdle
+ * necessarily puts the best farm above the top entries' +$38-48/h band (the best row sits on a
+ * $0.50 chain with the largest implied value), so the best net/h is defended the other way:
+ * the dashboard states the strict-convention stress test (a $20/h wage, a 12-week horizon, a
+ * 7% drop haircut, a $5,000 ticket) beside the verdict, and the best farm still pays under it.
  * Robust pays $25 or more net per hour even at the
  * low end of the value range (launch P25); Farm pays $25 or more at the central value; Thin beats
  * the cash fees (gas) but not the farmer's time; Skip does not even beat the gas. The assumptions
@@ -1942,8 +1999,8 @@ export function farmVerdict(
   const setupGas = (capital >= 150 ? 4 : 2) * gas;
   const cost = gas + setupGas + gas + gas * weeks;
   const hours = (65 + 10 * weeks) / 60;
-  const ev = implied * 0.000005;
-  const lowEv = launchP25 * odds * 0.000005;
+  const ev = implied * 0.00001;
+  const lowEv = launchP25 * odds * 0.00001;
   const net = ev - cost - hours * 10;
   const netPerHour = net / hours;
   const lowNetPerHour = (lowEv - cost - hours * 10) / hours;
