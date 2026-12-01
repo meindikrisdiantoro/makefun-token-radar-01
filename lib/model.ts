@@ -1,4 +1,4 @@
-// The token radar's model, version radar-3: one snapshot of the protocol universe in, one ranked board out.
+// The token radar's model, version radar-4: one snapshot of the protocol universe in, one ranked board out.
 //
 // The board ranks EVERY rankable pre-token protocol: the 40-protocol watchlist (the floor, never a
 // ceiling), the 138 pre-token protocols below the $50M floor, and the 20 pre-token protocols above
@@ -11,26 +11,28 @@
 //
 // Implied value is fitted, not asserted. The program fits its own constants from the snapshot's
 // live-token peers (the protocols that already trade, whose market caps are the only observed
-// token values in the data), tests the fit held-out twice, and writes the fitted constants and the
-// test results into the board's data so the dashboard can show them:
+// token values in the data), tests the fit held-out twice by hash and twice by listed date, and
+// writes the fitted constants and the test results into the board's data so the dashboard can show them:
 //
 //   implied = round( exp(A) x tvl_usd^B x growthMult x maturityMult )
 //   growthMult   = 1 + clamp(change_7d, -60, 120) / 100 x 0.5
 //   maturityMult = 0.6 + min(age_days, 1095) / 1095 x 0.4   (age_days unknown: 365)
 //
 // A and B are the ordinary-least-squares fit of log(market cap) on log(TVL) over the live peers
-// with a market cap above zero (128 protocols). The growth and maturity weights were tested two
-// ways and kept at the house values: a grid search over the house form and a full log-linear fit
-// both failed to improve held-out error with fitted growth or age terms (the full fit's growth
-// coefficient was negative in both halves and its age coefficient flipped sign), so fitting them
-// would be fitting noise. The dashboard says so, with the numbers.
+// with a market cap above zero (128 protocols). Every other term was tested and kept only if it
+// beat the fitted model held-out: the growth and maturity weights (grid search + full log-linear
+// fit), per-category offsets, dropping the extreme market-cap/TVL peers, and a hash-noise control
+// all failed to improve held-out error, so none of them enters the model. The dashboard says so,
+// with the numbers.
 //
 // Beside the value, each row carries launch odds from the peers' record (the share of similar
 // protocols that already record a token, by category, by TVL bucket, and by age bucket with the
 // age rate inverted: an old protocol that still records no token is a holdout, not a launch
 // waiting to happen) and a costed farm verdict: the gas and hours the plan takes, the expected
 // value to one farming wallet under a stated 0.001%-of-implied-value assumption, and the net
-// dollars per hour after gas and after valuing the farmer's time at $10 an hour.
+// dollars per hour after gas and after valuing the farmer's time at $10 an hour. Gas is priced
+// per transaction by the protocol's first chain ($8 on Ethereum, $0.50 on an L2 or sidechain,
+// $2 elsewhere), so a farm on a cheap chain costs a fraction of the same plan on Ethereum.
 //
 // No protocol name is ever special-cased: the same functions score every row.
 
@@ -84,7 +86,7 @@ export const HOUSE_WEIGHTS = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-3';
+export const MODEL_VERSION = 'radar-4';
 
 /** One held-out split's result, in log space: the error of log(implied) against log(market cap). */
 export interface HeldOutResult {
@@ -95,6 +97,33 @@ export interface HeldOutResult {
   fitted_med_abs_log_err: number;
   house_log_rmse: number;
   house_med_abs_log_err: number;
+}
+
+/** One noise-control split: the fit plus a random predictor, against the same fit without it. */
+export interface NoiseControlResult {
+  split: string;
+  n_train: number;
+  n_test: number;
+  noise_coef: number;
+  noise_log_rmse: number;
+  base_log_rmse: number;
+}
+
+/** One rejected variant's held-out result: the variant against the fitted model on the same test set. */
+export interface VariantTestResult {
+  split: string;
+  n_train: number;
+  n_test: number;
+  variant_log_rmse: number;
+  base_log_rmse: number;
+  variant_med_abs_log_err: number;
+  base_med_abs_log_err: number;
+}
+
+/** A model variant that was tried held-out and not kept. */
+export interface VariantTest {
+  decision: string;
+  splits: VariantTestResult[];
 }
 
 /** The fit the program computed from the snapshot, written into the dashboard's data. */
@@ -108,6 +137,14 @@ export interface ModelFit {
   house_mean_log_rmse: number;
   fitted_mean_med_abs: number;
   house_mean_med_abs: number;
+  /** Held-out by listed date, not by hash: older peers predict newer ones, and back. */
+  time_split: HeldOutResult[];
+  /** The noise control: the same fit plus a hash-derived random predictor, per hash split. */
+  noise_control: NoiseControlResult[];
+  /** Per-category offsets, shrunk toward the global fit: tested, and rejected. */
+  category_test: VariantTest;
+  /** The fit with the extreme market-cap/TVL peers dropped from training: tested, and rejected. */
+  outlier_test: VariantTest;
 }
 
 /** How the dashboard names one row's readiness: a badge, never a rank factor. */
@@ -304,7 +341,37 @@ function houseLogPred(p: SnapshotProtocol, asOf: string): number {
   return Math.log(Math.max(1, Math.round(p.tvl_usd * 0.25 * growthMult * maturityMult)));
 }
 
-/** Fit log(market cap) on log(TVL) over the live peers, and test it held-out twice. */
+/** Least squares for y ~ X with any small column count, by Gaussian elimination on the normal equations. */
+function olsMulti(xs: number[][], ys: number[]): number[] {
+  const p = xs[0]!.length;
+  const a = Array.from({ length: p }, (_, i) => Array.from({ length: p }, (_, j) => xs.reduce((s, r) => s + r[i]! * r[j]!, 0)));
+  const b = Array.from({ length: p }, (_, i) => xs.reduce((s, r, k) => s + r[i]! * ys[k]!, 0));
+  for (let c = 0; c < p; c++) {
+    let piv = c;
+    for (let r = c + 1; r < p; r++) if (Math.abs(a[r]![c]!) > Math.abs(a[piv]![c]!)) piv = r;
+    [a[c], a[piv]] = [a[piv]!, a[c]!];
+    [b[c], b[piv]] = [b[piv]!, b[c]!];
+    for (let r = c + 1; r < p; r++) {
+      const f = a[r]![c]! / a[c]![c]!;
+      for (let k = c; k < p; k++) a[r]![k]! -= f * a[c]![k]!;
+      b[r]! -= f * b[c]!;
+    }
+  }
+  const beta = new Array<number>(p).fill(0);
+  for (let r = p - 1; r >= 0; r--) {
+    let s = b[r]!;
+    for (let k = r + 1; k < p; k++) s -= a[r]![k]! * beta[k]!;
+    beta[r] = s / a[r]![r]!;
+  }
+  return beta;
+}
+
+/** A deterministic pseudo-random number in [-1, 1] from a slug: the noise control's predictor. */
+function noiseOf(slug: string): number {
+  return (parseInt(createHash('md5').update(`noise:${slug}`).digest('hex').slice(0, 8), 16) / 0xffffffff) * 2 - 1;
+}
+
+/** Fit log(market cap) on log(TVL) over the live peers, and test it held-out twice by hash and twice by listed date. */
 export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: ModelFit } {
   const peers = snapshot.protocols.filter((p) => !isPreToken(p) && p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0);
   const xs = peers.map((p) => Math.log(p.tvl_usd));
@@ -321,10 +388,18 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     maturity_days: HOUSE_WEIGHTS.maturity_days,
     unknown_age_days: HOUSE_WEIGHTS.unknown_age_days,
   };
-  const heldOut: HeldOutResult[] = [];
-  for (const split of [0, 1]) {
-    const train = peers.filter((p) => md5Half(p.slug) === split);
-    const test = peers.filter((p) => md5Half(p.slug) !== split);
+  const rmse = (errs: number[]): number => Math.sqrt(errs.reduce((s, e) => s + e * e, 0) / errs.length);
+  const mean = (ns: number[]): number => ns.reduce((a, b) => a + b, 0) / ns.length;
+  /** The fitted model's log prediction for one peer, from a refit on a training half. */
+  function fittedLogPred(p: SnapshotProtocol, f: { intercept: number; slope: number }): number {
+    const g = Math.min(model.growth_cap, Math.max(model.growth_floor, finite(p.change_7d, 0)));
+    const gm = 1 + (g / 100) * model.growth_weight;
+    const a = ageDays(snapshot.as_of, p.listed_at) ?? model.unknown_age_days;
+    const mm = model.maturity_floor + (Math.min(Math.max(a, 0), model.maturity_days) / model.maturity_days) * model.maturity_range;
+    return Math.log(Math.max(1, Math.round(Math.exp(f.intercept) * Math.pow(p.tvl_usd, f.slope) * gm * mm)));
+  }
+  /** One held-out split scored: the refit against the house formula, on the same test set. */
+  function scoreSplit(train: SnapshotProtocol[], test: SnapshotProtocol[], split: string): HeldOutResult {
     const f = olsSlopeIntercept(
       train.map((p) => Math.log(p.tvl_usd)),
       train.map((p) => Math.log(p.mcap_usd!)),
@@ -333,26 +408,131 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     const houseErr: number[] = [];
     for (const p of test) {
       const actual = Math.log(p.mcap_usd!);
-      const g = Math.min(model.growth_cap, Math.max(model.growth_floor, finite(p.change_7d, 0)));
-      const gm = 1 + (g / 100) * model.growth_weight;
-      const a = ageDays(snapshot.as_of, p.listed_at) ?? model.unknown_age_days;
-      const mm = model.maturity_floor + (Math.min(Math.max(a, 0), model.maturity_days) / model.maturity_days) * model.maturity_range;
-      const fitted = Math.log(Math.max(1, Math.round(Math.exp(f.intercept) * Math.pow(p.tvl_usd, f.slope) * gm * mm)));
-      fittedErr.push(fitted - actual);
+      fittedErr.push(fittedLogPred(p, f) - actual);
       houseErr.push(houseLogPred(p, snapshot.as_of) - actual);
     }
-    const rmse = (errs: number[]): number => Math.sqrt(errs.reduce((s, e) => s + e * e, 0) / errs.length);
-    heldOut.push({
-      split: split === 0 ? 'even-hash half' : 'odd-hash half',
+    return {
+      split,
       n_train: train.length,
       n_test: test.length,
       fitted_log_rmse: round4(rmse(fittedErr)),
       fitted_med_abs_log_err: round4(median(fittedErr.map((e) => Math.abs(e)))),
       house_log_rmse: round4(rmse(houseErr)),
       house_med_abs_log_err: round4(median(houseErr.map((e) => Math.abs(e)))),
+    };
+  }
+  const heldOut: HeldOutResult[] = [];
+  for (const split of [0, 1]) {
+    heldOut.push(
+      scoreSplit(
+        peers.filter((p) => md5Half(p.slug) === split),
+        peers.filter((p) => md5Half(p.slug) !== split),
+        split === 0 ? 'even-hash half' : 'odd-hash half',
+      ),
+    );
+  }
+  // Held-out by listed date: the median listed date cuts the dated peers in two, and each half
+  // predicts the other. The 33 peers with no listing date take no part in this test.
+  const dated = peers
+    .filter((p) => p.listed_at !== null)
+    .sort((a, b) => (a.listed_at! < b.listed_at! ? -1 : a.listed_at! > b.listed_at! ? 1 : 0));
+  const cut = dated[Math.floor(dated.length / 2)]!.listed_at!;
+  const older = dated.filter((p) => p.listed_at! < cut);
+  const newer = dated.filter((p) => p.listed_at! >= cut);
+  const timeSplit: HeldOutResult[] = [
+    scoreSplit(older, newer, `listed before ${cut} → after`),
+    scoreSplit(newer, older, `listed after ${cut} → before`),
+  ];
+  // Noise control: the same fit plus one hash-derived random predictor, on each hash half. A
+  // random term fitted the same way must not improve held-out error; if it did, the fit would be
+  // fitting noise rather than signal.
+  const noiseControl: NoiseControlResult[] = [];
+  for (const split of [0, 1]) {
+    const train = peers.filter((p) => md5Half(p.slug) === split);
+    const test = peers.filter((p) => md5Half(p.slug) !== split);
+    const beta = olsMulti(
+      train.map((p) => [1, Math.log(p.tvl_usd), noiseOf(p.slug)]),
+      train.map((p) => Math.log(p.mcap_usd!)),
+    );
+    const base = olsSlopeIntercept(
+      train.map((p) => Math.log(p.tvl_usd)),
+      train.map((p) => Math.log(p.mcap_usd!)),
+    );
+    const noiseErr: number[] = [];
+    const baseErr: number[] = [];
+    for (const p of test) {
+      const actual = Math.log(p.mcap_usd!);
+      noiseErr.push(fittedLogPred(p, { intercept: beta[0]!, slope: beta[1]! }) + beta[2]! * noiseOf(p.slug) - actual);
+      baseErr.push(fittedLogPred(p, base) - actual);
+    }
+    noiseControl.push({
+      split: split === 0 ? 'even-hash half' : 'odd-hash half',
+      n_train: train.length,
+      n_test: test.length,
+      noise_coef: round4(beta[2]!),
+      noise_log_rmse: round4(rmse(noiseErr)),
+      base_log_rmse: round4(rmse(baseErr)),
     });
   }
-  const mean = (ns: number[]): number => ns.reduce((a, b) => a + b, 0) / ns.length;
+  // Category calibration, tested and rejected: per-category residual offsets from the training
+  // half, shrunk toward the global fit by n / (n + 5), added to the test predictions. It loses
+  // held-out on both halves, so the model keeps one global fit: the category offsets are noise
+  // from the 1–15 peers each category holds, not signal.
+  const categorySplits: VariantTestResult[] = [];
+  const outlierSplits: VariantTestResult[] = [];
+  for (const split of [0, 1]) {
+    const train = peers.filter((p) => md5Half(p.slug) === split);
+    const test = peers.filter((p) => md5Half(p.slug) !== split);
+    const base = olsSlopeIntercept(
+      train.map((p) => Math.log(p.tvl_usd)),
+      train.map((p) => Math.log(p.mcap_usd!)),
+    );
+    const baseErr: number[] = [];
+    for (const p of test) baseErr.push(fittedLogPred(p, base) - Math.log(p.mcap_usd!));
+    const byCat = new Map<string, number[]>();
+    for (const p of train) {
+      const r = Math.log(p.mcap_usd!) - fittedLogPred(p, base);
+      const arr = byCat.get(p.category ?? 'null') ?? [];
+      arr.push(r);
+      byCat.set(p.category ?? 'null', arr);
+    }
+    const offsets = new Map(
+      [...byCat].map(([c, rs]) => [c, (rs.reduce((a, b) => a + b, 0) / rs.length) * (rs.length / (rs.length + 5))]),
+    );
+    const catErr: number[] = [];
+    for (const p of test) catErr.push(fittedLogPred(p, base) + (offsets.get(p.category ?? 'null') ?? 0) - Math.log(p.mcap_usd!));
+    categorySplits.push({
+      split: split === 0 ? 'even-hash half' : 'odd-hash half',
+      n_train: train.length,
+      n_test: test.length,
+      variant_log_rmse: round4(rmse(catErr)),
+      base_log_rmse: round4(rmse(baseErr)),
+      variant_med_abs_log_err: round4(median(catErr.map((e) => Math.abs(e)))),
+      base_med_abs_log_err: round4(median(baseErr.map((e) => Math.abs(e)))),
+    });
+    // Outlier exclusion, tested and rejected: dropping the peers whose market-cap/TVL ratio sits
+    // outside 0.01–10 from training. It wins one half and loses the other, and the fitted slope
+    // jumps between halves, so the full peer set stays in the fit.
+    const trimmed = train.filter((p) => {
+      const ratio = p.mcap_usd! / p.tvl_usd;
+      return ratio >= 0.01 && ratio <= 10;
+    });
+    const trimmedFit = olsSlopeIntercept(
+      trimmed.map((p) => Math.log(p.tvl_usd)),
+      trimmed.map((p) => Math.log(p.mcap_usd!)),
+    );
+    const outErr: number[] = [];
+    for (const p of test) outErr.push(fittedLogPred(p, trimmedFit) - Math.log(p.mcap_usd!));
+    outlierSplits.push({
+      split: split === 0 ? 'even-hash half' : 'odd-hash half',
+      n_train: trimmed.length,
+      n_test: test.length,
+      variant_log_rmse: round4(rmse(outErr)),
+      base_log_rmse: round4(rmse(baseErr)),
+      variant_med_abs_log_err: round4(median(outErr.map((e) => Math.abs(e)))),
+      base_med_abs_log_err: round4(median(baseErr.map((e) => Math.abs(e)))),
+    });
+  }
   const fit: ModelFit = {
     peers: peers.length,
     intercept: round4(intercept),
@@ -362,6 +542,10 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     house_mean_log_rmse: round4(mean(heldOut.map((h) => h.house_log_rmse))),
     fitted_mean_med_abs: round4(mean(heldOut.map((h) => h.fitted_med_abs_log_err))),
     house_mean_med_abs: round4(mean(heldOut.map((h) => h.house_med_abs_log_err))),
+    time_split: timeSplit,
+    noise_control: noiseControl,
+    category_test: { decision: 'rejected', splits: categorySplits },
+    outlier_test: { decision: 'rejected', splits: outlierSplits },
   };
   return { model, fit };
 }
@@ -503,19 +687,52 @@ function weeksFor(hold: number): number {
   return Math.ceil(hold / 7);
 }
 
+/** Chains where a transaction usually costs about $0.50: L2s and sidechains. */
+const GAS_LOW_CHAINS = new Set([
+  'Arbitrum',
+  'Optimism',
+  'Base',
+  'Polygon',
+  'Ink',
+  'Blast',
+  'Linea',
+  'Scroll',
+  'zkSync',
+  'Starknet',
+  'Mantle',
+  'Mode',
+  'Fraxtal',
+  'Celo',
+]);
+
 /**
- * A protocol's farm verdict, costed. Gas is the plan's transactions at the chain's usual prices;
- * hours are the plan's minutes; expected value assumes one farming wallet receives 0.001% of the
- * implied value if a token launches, times the launch odds; the farmer's time is valued at $10 an
- * hour. Farm at $25 or more net per hour, Marginal at $0 to $25, Skip below $0. The assumptions are
- * stated on the dashboard, and the same arithmetic scores every row.
+ * What one transaction usually costs on a chain, in dollars: $8 on Ethereum, $0.50 on an L2 or
+ * sidechain, $2 elsewhere. A stated assumption, the same for every row on that chain — so the
+ * same farm plan costs a fraction on a cheap chain of what it costs on Ethereum.
+ */
+export function gasPerTx(chain: string): number {
+  if (chain === 'Ethereum') return 8;
+  if (GAS_LOW_CHAINS.has(chain)) return 0.5;
+  return 2;
+}
+
+/**
+ * A protocol's farm verdict, costed. Gas is the plan's transactions at the chain's usual price:
+ * one transaction to set up the wallet, the setup itself (two transactions, four for a large
+ * position), one for the second qualifying action, and one a week; hours are the plan's minutes.
+ * Expected value assumes one farming wallet receives 0.001% of the implied value if a token
+ * launches, times the launch odds; the farmer's time is valued at $10 an hour. Farm at $25 or
+ * more net per hour, Marginal at $0 to $25, Skip below $0. The assumptions are stated on the
+ * dashboard, and the same arithmetic scores every row.
  */
 export function farmVerdict(p: SnapshotProtocol, age: number | null, odds: number, implied: number): FarmVerdict {
   const capital = capitalFor(p);
   const hold = holdDaysFor(age);
   const weeks = weeksFor(hold);
-  const cost = 3 + (capital >= 150 ? 8 : 4) + 2 + 2 * weeks;
-  const hours = (45 + 10 * weeks) / 60;
+  const gas = gasPerTx(chainOf(p));
+  const setupGas = (capital >= 150 ? 4 : 2) * gas;
+  const cost = gas + setupGas + gas + gas * weeks;
+  const hours = (65 + 10 * weeks) / 60;
   const ev = odds * implied * 0.00001;
   const net = ev - cost - hours * 10;
   const netPerHour = net / hours;
@@ -637,34 +854,44 @@ function secondActionFor(p: SnapshotProtocol, chain: string): string {
 }
 
 /**
- * A protocol's farm plan: six steps, each an action with a cost and a time. The plan is derived from
- * the protocol's own record (category, chains, TVL, age), never from a hand-written list of names.
+ * A protocol's farm plan: eight steps, each an action with a cost and a time. The plan is derived from
+ * the protocol's own record (category, chains, TVL and age), never from a hand-written list of names.
+ * Gas is priced per transaction by the protocol's first chain, and the verdict's cost is the same
+ * transactions added up: one to set up the wallet, the setup itself, one for the second action,
+ * and one a week.
  */
 export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
   const chain = chainOf(p);
   const capital = capitalFor(p);
   const hold = holdDaysFor(age);
+  const gas = gasPerTx(chain);
+  const setupGas = (capital >= 150 ? 4 : 2) * gas;
   const action = actionFor(p, capital, chain);
   const second = secondActionFor(p, chain);
   return [
     {
       text: `Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.`,
-      cost: 'under $3 of gas for the first transaction',
+      cost: `about $${gas} of gas for the first transaction`,
+      time: '5 minutes',
+    },
+    {
+      text: `Check ${chain}'s gas price before the first transaction, and set up when the network is quiet: a transaction on ${chain} usually costs about $${gas}.`,
+      cost: 'no fee to check',
       time: '5 minutes',
     },
     {
       text: action,
-      cost: `$${capital} of capital and about $${capital >= 150 ? 8 : 4} of gas`,
+      cost: `$${capital} of capital and about $${setupGas} of gas`,
       time: '15 minutes to set up',
     },
     {
       text: second,
-      cost: 'about $2 of gas',
+      cost: `about $${gas} of gas`,
       time: '10 minutes',
     },
     {
       text: `Make one qualifying action each week, such as a deposit, a borrow, a swap or a vote.`,
-      cost: 'about $2 of gas a week',
+      cost: `about $${gas} of gas a week`,
       time: '10 minutes a week',
     },
     {
@@ -673,8 +900,13 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
       time: `${hold} days`,
     },
     {
-      text: `Before you withdraw, open the protocol's own points or rewards page and claim only from the link it publishes. Then write the wallet, the dates and every transaction in a farm log so you can repeat the position or unwind it.`,
+      text: `Before you withdraw, open the protocol's own points or rewards page and claim only from the link it publishes.`,
       cost: 'no fee to check, and never pay to claim',
+      time: '15 minutes',
+    },
+    {
+      text: `Withdraw in stages, starting with a small amount, and write the wallet, the dates and every transaction in a farm log so you can repeat the position or unwind it.`,
+      cost: `about $${gas} of gas per withdrawal`,
       time: '15 minutes',
     },
   ];
