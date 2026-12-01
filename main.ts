@@ -131,12 +131,13 @@ if (!readFileSync(dossierPath).equals(Buffer.from(buildDossier(out, { text_max_b
 
 const verdicts = { Robust: 0, Farm: 0, Thin: 0, Skip: 0 };
 for (const r of board) verdicts[r.farm_verdict.verdict]++;
-const loo = fit.odds_evidence.brier.find((b) => b.method === 'leave-one-out, direct age')!;
+const loo = fit.odds_evidence.logistic.brier.find((b) => b.method === 'leave-one-out, logistic (radar-6 odds)')!;
+const v5loo = fit.odds_evidence.brier.find((b) => b.method === 'leave-one-out, direct age')!;
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.above_floor_size} above the floor, ${radar.live_priced_size} priced comps, ${radar.live_unpriced_size} on record unpriced, ${radar.excluded_size} set aside with reasons)\n` +
     `token radar: lanes 1-758: ${radar.lanes.map((l) => `${l.count} ${l.name}`).join(' + ')} = ${radar.total_accounted}\n` +
     `token radar: model ${radar.model_version} fitted on ${fit.peers} live peers: launch = ${radar.model.base_coeff} x TVL^${radar.model.tvl_exponent} x growth x maturity; implied = launch x odds; held-out mean log-RMSE fitted ${fit.fitted_mean_log_rmse} vs house ${fit.house_mean_log_rmse}\n` +
-    `token radar: odds Brier leave-one-out direct age ${loo.brier} vs base ${loo.base_brier} (inverted age ${fit.odds_evidence.brier.find((b) => b.method === 'leave-one-out, inverted age')!.brier}); range honesty P25-P75 ${fit.range_honesty.p25_75_coverage} (stated 0.5), P10-P90 ${fit.range_honesty.p10_90_coverage} (stated 0.8) over ${fit.range_honesty.n} peers\n` +
+    `token radar: odds Brier leave-one-out logistic ${loo.brier} vs radar-5 ${v5loo.brier} vs base ${loo.base_brier}; range honesty P25-P75 ${fit.range_honesty.p25_75_coverage} (stated 0.5), P10-P90 ${fit.range_honesty.p10_90_coverage} (stated 0.8) over ${fit.range_honesty.n} peers\n` +
     `token radar: bootstrap 200 refits: slope P10/P50/P90 ${fit.bootstrap.slope_p10}/${fit.bootstrap.slope_p50}/${fit.bootstrap.slope_p90}; board totals launch $${radar.board_total_launch_usd.toLocaleString('en-US')}, implied $${radar.board_total_implied_usd.toLocaleString('en-US')}\n` +
     `token radar: farm tiers: ${verdicts.Robust} Robust, ${verdicts.Farm} Farm, ${verdicts.Thin} Thin, ${verdicts.Skip} Skip (at a $1,000 ticket: ${radar.farm_tiers_1000.Robust} Robust, ${radar.farm_tiers_1000.Farm} Farm, ${radar.farm_tiers_1000.Thin} Thin, ${radar.farm_tiers_1000.Skip} Skip)\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n` +
