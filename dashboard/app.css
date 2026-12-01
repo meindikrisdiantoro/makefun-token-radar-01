@@ -99,8 +99,8 @@ td.num, th.num { text-align: right; }
 .badge.steady { color: var(--muted); }
 .badge.unknown { color: var(--faint); }
 .verdict { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-.verdict.farm { color: var(--green); border-color: #1d4a2f; background: #0e2417; }
-.verdict.marginal { color: var(--gold); border-color: #5a4510; background: #2a2108; }
+.verdict.farm, .verdict.robust { color: var(--green); border-color: #1d4a2f; background: #0e2417; }
+.verdict.thin { color: var(--gold); border-color: #5a4510; background: #2a2108; }
 .verdict.skip { color: var(--faint); }
 .implied { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
 .implied .bar { width: 64px; height: 6px; background: var(--line-soft); border-radius: 3px; overflow: hidden; flex: none; }
