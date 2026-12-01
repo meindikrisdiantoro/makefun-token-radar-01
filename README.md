@@ -35,9 +35,11 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   `launch = round(1058.5 x tvl_usd^0.5223 x (1 + clamp(change_7d, -60, 120) / 100 x 0.5) x (0.6 + min(age_days, 1095) / 1095 x 0.4))`,
   and `implied = round(launch x launch odds)`. A market cap grows slower than
   TVL, so the fitted exponent is below 1. Board totals: launch $1,730,661,640,
-  implied $698,344,708. Tested held-out four ways: twice by hash split (split
+  implied $766,673,290. Tested held-out four ways: twice by hash split (split
   by MD5 of slug): fitted mean log-RMSE 2.1194 vs house 2.2793; fitted mean
-  median |log error| 1.2636 vs house 1.6275. Twice by listed date (older peers
+  median |log error| 1.2636 vs house 1.6275. Median miss in x terms: x3.06
+  older→newer and x3.58 newer→older (house x5.29 / x4.02); x3.49 leave-one-out
+  against x4.08 for a flat model. Twice by listed date (older peers
   predict newer ones and back, cut at the median listed date 2024-02-18):
   fitted log-RMSE 2.1385 vs house 2.4095, and 1.8887 vs 2.0135. Every other
   term was tested and kept only if it beat the fitted model held-out on all
@@ -55,52 +57,74 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   1.9997 — nothing, as a random predictor should). Retuned for radar-6 and
   still rejected: 12 more category-multiple variants, a family ridge, category
   ridge offsets at five shrinkages, category dummies, and a dated-only fit.
+  Retuned for radar-7 and still rejected: chain-count breadth offsets
+  (1 / 2–4 / 5+ chains) — wide protocols miss less in-sample (x2.68 at 5+
+  chains vs x4.35 at one chain), but the offsets lose on all four splits.
   The near misses: a fitted growth term wins 3 of 4 splits, a kinship-count
   term wins 3 of 4, and a kinship token-share term wins all four on log-RMSE
   but by less than the 0.003 noise band on one split. None of them enters the
   model. No protocol name is special-cased. 200 bootstrap refits (fixed
   seed): TVL exponent P10 0.4138, median 0.5159, P90 0.6351. The printed
-  ranges are honest: of the 128 held-out caps, 48.4% fall inside the printed
-  P25–P75 range (stated 50%) and 78.9% inside P10–P90 (stated 80%). Each row
-  also carries its rank range (P10–P90 over the 200 refits), and the dashboard
-  plots implied value against TVL with the fitted curve and the P25–P75 band.
-- **Launch odds** — a logistic regression on four inputs, fitted on the
-  snapshot's 442 protocols that are not a wrapped, staked or bridged product:
-  the age-bin token share (+0.9492), log TVL (+0.4967), the category token
-  share (+0.8140) and seven-day growth (−0.4128), standardised, ridge λ=1,
-  intercept 0.2766, clamped to 5–95%. Each share is shrunk toward the base
-  rate (+5 pseudo-counts). The age share is used as counted (31% under a year,
-  39% at 1–2 years, 63% at 2–3 years, 86% past three). Brier scores: 0.1870
-  leave-one-out, 0.1849 ten-fold, 0.3209 walk-forward, 0.2609 forward-chained,
-  0.1640 newest 50 — against 0.2172 / 0.2163 / 0.3189 / 0.2625 / 0.2119 for
-  radar-5's age odds and 0.2473 for the base rate. Every kept term holds its
-  sign in 100/100 bootstrap refits. Tested and dropped: the chain count
-  (sign-stable 81/100), a no-listing-date flag (its gain is classifying 59
-  undated token-having protocols and it is untestable walk-forward), and a
-  family share (wins inside one period, worse than the base rate
-  walk-forward). Odds run 5% to 93%, median 34%.
+  ranges are honest: of the 128 held-out caps, 50.0% fall inside the printed
+  P25–P75 range (stated 50%) and 80.5% inside P10–P90 (stated 80%) — the bands
+  are conformal quantiles of the leave-one-out residuals, where plain quantiles
+  gave 48.4% / 78.9%; walk-forward they cover 54% / 81% of the newer half's
+  caps. Each row also carries its rank range (P10–P90 over the 200 refits),
+  and the dashboard plots implied value against TVL with the fitted curve
+  and the P25–P75 band.
+- **Launch odds** — the mean of two fitted logistics, both ridge-regularised
+  (λ=1, standardised inputs) on the snapshot's 442 protocols that are not a
+  wrapped, staked or bridged product. One reads the age-bin token share
+  (+0.9623 ± 0.1445), log TVL (+0.4712 ± 0.1176), the category token share
+  (+0.6846 ± 0.1305) and seven-day growth (−0.4165 ± 0.2077), intercept
+  0.2807. The other reads continuous log age in days (+0.3799 ± 0.1267), log
+  TVL (+0.3470 ± 0.1032), the category token share (+0.8690 ± 0.1491),
+  seven-day growth (−0.6093 ± 0.2257) and log chain count (+0.2588 ± 0.1095),
+  intercept 0.1788. Standard errors from 100 bootstrap refits; every term
+  holds its sign in 100/100 refits (chain count 99/100). The category share
+  is shrunk harder than in radar-6 (+50 pseudo-counts, the age-bin share at
+  +5). The age share is used as counted (31% under a year, 39% at 1–2 years,
+  63% at 2–3 years, 86% past three). Brier scores for the blend: 0.1895
+  leave-one-out, 0.1877 ten-fold, 0.2690 walk-forward, 0.2445 forward-chained,
+  0.1820 newest 50 — against 0.2172 / 0.2163 / 0.3189 / 0.2625 / 0.2119 for
+  radar-5's age odds and 0.2473 for the base rate. Neither part alone travels
+  forward: the age-bin share scores 0.1828 / 0.1811 leave-one-out / ten-fold
+  but 0.2983 walk-forward, the continuous-age one 0.2069 / 0.2052 but 0.2893
+  walk-forward; the blend wins walk-forward (0.2690, and 0.215 older→newer)
+  and holds the cross-sectional splits. Tested and dropped: the chain count
+  from the age-bin component (sign-stable 81/100), a no-listing-date flag (its
+  gain is classifying 59 undated token-having protocols and it is untestable
+  walk-forward), a family share (wins inside one period, worse than the base
+  rate walk-forward), and a 2-year-horizon target (a token's issue date is not
+  in the snapshot, so it cannot be measured). Odds run 5% to 89%, median 39%.
 - **Farm verdict** — per row, costed, in four tiers: gas and hours from the
-  plan, expected value = implied value x 0.001% for one farming wallet (the
-  implied value already carries the launch odds), time at $10 an hour. Gas is
-  priced per transaction by the protocol's first chain: $8 on Ethereum, $0.50
-  on an L2 or sidechain, $2 elsewhere — so the same plan costs a fraction on
-  a cheap chain of what it costs on Ethereum. Robust pays $25+ net per hour
-  even at the low end of the value range (2 rows), Farm pays $25+ at the
-  central value (17), Thin beats the cash fees only (66), Skip does not even
-  beat the gas (113). At a $1,000 ticket the same arithmetic gives 2 Robust,
-  16 Farm, 62 Thin, 118 Skip. The 0.001% wallet share is an assumption,
-  stated on the dashboard; the same arithmetic scores every row.
+  plan, expected value = implied value x 0.0005% for one farming wallet (the
+  implied value already carries the launch odds), time at $10 an hour. Radar-6
+  assumed 0.001%; the audit for radar-7 halved it, because 0.001% put the best
+  farm at $121.50 an hour — about three times the best farm on any top-ten
+  board. Gas is priced per transaction by the protocol's first chain: $8 on
+  Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere — so the same plan costs
+  a fraction on a cheap chain of what it costs on Ethereum. Robust pays $25+
+  net per hour even at the low end of the value range (0 rows), Farm pays $25+
+  at the central value (4), Thin beats the cash fees only (55), Skip does not
+  even beat the gas (139). At a $1,000 ticket the same arithmetic gives 0
+  Robust, 4 Farm, 37 Thin, 157 Skip. The best farm is Veda at $73.02/h;
+  stress-tested at a $20/h wage, a 12-week horizon, a 7% drop haircut and a
+  $5,000 ticket, the best farm still pays $26.74/h. The 0.0005% wallet share
+  is an assumption, stated on the dashboard; the same arithmetic scores
+  every row.
 - **Readiness** — a badge per row (Surging, Seasoned, Rising, Young, Steady),
   derived from age and growth. A badge, never a rank factor.
 - **Farm plan** — eight concrete steps per protocol, derived from its category,
   chains, TVL and age, each with a cost and a time: a fresh wallet, a gas-price
   check on its chain, the main action, a second qualifying action, a weekly
   action, the hold, the claim check, and a staged withdrawal with a farm log.
-- **Integrity strip** — eighteen checks over the snapshot and the board before
+- **Integrity strip** — nineteen checks over the snapshot and the board before
   anything is scored (duplicate slugs/names, negative market caps, extreme
   moves, unpriced live tokens, missing dates, board ranks 1–198 in order,
   implied values never rising with rank, board total equals the sum of its
-  rows, the program's own checksum, and the 758-protocol ledger), with what
+  rows, the program's own checksum, the 758-protocol ledger, and a noise
+  control: a hash-random predictor must not help the fit), with what
   the board did with each flag.
 - **Filters** — four lane tabs, search by name, category, chain, minimum TVL,
   and sort by implied value, TVL, 7-day growth, age, launch odds or name.
