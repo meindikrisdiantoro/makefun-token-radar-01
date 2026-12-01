@@ -25,63 +25,82 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
 - **Board** — 198 pre-token protocols ranked by implied value: the 40-protocol
   watchlist (every one covered) plus 138 pre-token protocols below the $50M
   floor and 20 more above it that pass the same eligibility rule.
-- **All 758 accounted for** — 198 ranked + 416 live-token protocols set aside
-  with their market caps (or as unpriced when none is recorded) + 144 pre-token
-  products set aside with the reason each is not a launch of its own.
+- **All 758 in four named lanes** — lane 1 ranked pre-token (198, positions
+  1–198); lane 2 token trades with a market cap recorded (128 priced comps,
+  positions 199–326); lane 3 token on record with no usable market cap (288,
+  positions 327–614); lane 4 pre-token products set aside by rule (144,
+  positions 615–758), each with its reason. The dashboard has a tab per lane.
 - **Implied value, fitted** — the program fits its own constants from the
   snapshot's 128 live-token peers with a market cap above zero:
-  `implied = round(1058.5 x tvl_usd^0.5223 x (1 + clamp(change_7d, -60, 120) / 100 x 0.5) x (0.6 + min(age_days, 1095) / 1095 x 0.4))`.
-  A market cap grows slower than TVL, so the fitted exponent is below 1.
-  Tested held-out four ways: twice by hash split (split by MD5 of slug):
-  fitted mean log-RMSE 2.1194 vs house 2.2793; fitted mean median |log error|
-  1.2636 vs house 1.6275. Twice by listed date (older peers predict newer
-  ones and back, cut at the median listed date 2024-02-18): fitted log-RMSE
-  2.1385 vs house 2.4095, and 1.8887 vs 2.0135. Every other term was tested
-  and kept only if it beat the fitted model held-out: the growth and maturity
-  weights (grid search + full log-linear fit — growth negative in both halves,
-  age flips sign), per-category offsets (held-out 2.2904 / 2.0179 vs 2.2391 /
-  1.9997 — worse on both halves), dropping the 17 extreme market-cap/TVL
-  peers (2.2299 / 2.0650 vs 2.2391 / 1.9997 — wins one half, loses the
-  other), and a hash-noise control term (coefficient −0.1857 / −0.1293,
-  held-out 2.2383 / 1.9965 vs 2.2391 / 1.9997 — nothing, as a random
-  predictor should). None of them enters the model. No protocol name is
-  special-cased.
+  `launch = round(1058.5 x tvl_usd^0.5223 x (1 + clamp(change_7d, -60, 120) / 100 x 0.5) x (0.6 + min(age_days, 1095) / 1095 x 0.4))`,
+  and `implied = round(launch x launch odds)`. A market cap grows slower than
+  TVL, so the fitted exponent is below 1. Board totals: launch $1,730,661,640,
+  implied $822,912,346. Tested held-out four ways: twice by hash split (split
+  by MD5 of slug): fitted mean log-RMSE 2.1194 vs house 2.2793; fitted mean
+  median |log error| 1.2636 vs house 1.6275. Twice by listed date (older peers
+  predict newer ones and back, cut at the median listed date 2024-02-18):
+  fitted log-RMSE 2.1385 vs house 2.4095, and 1.8887 vs 2.0135. Every other
+  term was tested and kept only if it beat the fitted model held-out on all
+  four splits by more than the noise band (0.003 log-RMSE): the growth and
+  maturity weights (grid search + full log-linear fit — growth negative and
+  unstable in both halves, -7.38 / -0.84 / -1.35 / -3.08), per-category
+  offsets (held-out 2.2904 / 2.0179 vs 2.2391 / 1.9997 — worse on both
+  halves), category multiples a la the top entries (TVL x shrunk category
+  median multiple 2.6178 / 2.1712 / 2.4296 / 2.1080 vs base, and the fitted
+  model x a category adjustment 2.3613 / 1.9624 / 2.2133 / 2.0440 — worse on
+  three of four splits each), dropping the 17 extreme market-cap/TVL peers
+  (2.2299 / 2.0650 vs 2.2391 / 1.9997 — wins one half, loses the other),
+  chain count (coefficient flips sign), and a hash-noise control term
+  (coefficient −0.1857 / −0.1293, held-out 2.2383 / 1.9965 vs 2.2391 /
+  1.9997 — nothing, as a random predictor should). None of them enters the
+  model. No protocol name is special-cased. 200 bootstrap refits (fixed
+  seed): TVL exponent P10 0.4138, median 0.5159, P90 0.6351. The printed
+  ranges are honest: of the 128 held-out caps, 48.4% fall inside the printed
+  P25–P75 range (stated 50%) and 78.9% inside P10–P90 (stated 80%).
 - **Launch odds** — per row, the mean of three peer shares counted from the
-  snapshot: how often protocols in this category already record a token, how
-  often protocols this large do, and how often protocols this old still record
-  none (the age share is inverted: an old protocol with no token is a holdout).
-  Odds run 29% to 72%, median 52%.
-- **Farm verdict** — per row, costed: gas and hours from the plan, expected
-  value = launch odds x implied value x 0.001% for one farming wallet, time at
-  $10 an hour. Gas is priced per transaction by the protocol's first chain:
-  $8 on Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere — so the same
-  plan costs a fraction on a cheap chain of what it costs on Ethereum. Farm at
-  $25+ net per hour (17 rows), Marginal at $0–$25 (34), Skip below $0 (147).
-  The 0.001% wallet share is an assumption, stated on the dashboard; the same
-  arithmetic scores every row.
+  snapshot's 442 protocols that are not a wrapped, staked or bridged product:
+  how often protocols in this category already record a token, how often
+  protocols this large do, and how often protocols this old do. The age share
+  is used as counted (31% under a year, 39% at 1–2 years, 63% at 2–3 years,
+  86% past three): the Brier score picks it over the inverted share —
+  direct-age odds score 0.2172 leave-one-out (0.2193 five-fold) against
+  0.2473 for the base rate, while inverted-age odds score 0.2665, worse than
+  the base rate. Odds run 29% to 69%, median 48%.
+- **Farm verdict** — per row, costed, in four tiers: gas and hours from the
+  plan, expected value = implied value x 0.001% for one farming wallet (the
+  implied value already carries the launch odds), time at $10 an hour. Gas is
+  priced per transaction by the protocol's first chain: $8 on Ethereum, $0.50
+  on an L2 or sidechain, $2 elsewhere — so the same plan costs a fraction on
+  a cheap chain of what it costs on Ethereum. Robust pays $25+ net per hour
+  even at the low end of the value range (3 rows), Farm pays $25+ at the
+  central value (12), Thin beats the cash fees only (96), Skip does not even
+  beat the gas (87). At a $1,000 ticket the same arithmetic gives 3 Robust,
+  10 Farm, 91 Thin, 94 Skip. The 0.001% wallet share is an assumption,
+  stated on the dashboard; the same arithmetic scores every row.
 - **Readiness** — a badge per row (Surging, Seasoned, Rising, Young, Steady),
   derived from age and growth. A badge, never a rank factor.
 - **Farm plan** — eight concrete steps per protocol, derived from its category,
   chains, TVL and age, each with a cost and a time: a fresh wallet, a gas-price
   check on its chain, the main action, a second qualifying action, a weekly
   action, the hold, the claim check, and a staged withdrawal with a farm log.
-- **Integrity strip** — twelve checks over the snapshot before anything is
-  scored (duplicate slugs/names, negative market caps, extreme moves, unpriced
-  live tokens, missing dates), with what the board did with each flag.
-- **Model sandbox** — change the TVL exponent, growth weight and maturity
-  floor and watch the board re-rank live. It changes only the view;
-  `board.json` keeps the fitted constants.
-- **Filters** — search by name, category, chain, minimum TVL, and sort by
-  implied value, TVL, 7-day growth, age, launch odds or name. Every protocol
-  has a detail view with its model breakdown, its launch odds, its farm
-  verdict and its farm plan.
+- **Integrity strip** — eighteen checks over the snapshot and the board before
+  anything is scored (duplicate slugs/names, negative market caps, extreme
+  moves, unpriced live tokens, missing dates, board ranks 1–198 in order,
+  implied values never rising with rank, board total equals the sum of its
+  rows, the program's own checksum, and the 758-protocol ledger), with what
+  the board did with each flag.
+- **Filters** — four lane tabs, search by name, category, chain, minimum TVL,
+  and sort by implied value, TVL, 7-day growth, age, launch odds or name.
+  Every protocol has a detail view with its model breakdown, its launch odds,
+  its farm verdict and its farm plan.
 
 ## What is left out, and why
 
-- Protocols whose token already trades are in the Live token view, not the board.
-- 144 pre-token protocols are in the Set aside view, each with its reason: a
-  wrapped, staked or bridged product of a token that already trades is not a
-  launch of its own.
+- Protocols whose token already trades are in lanes 2 and 3, not the board:
+  128 with a market cap recorded, 288 on record with no usable cap.
+- 144 pre-token protocols are in lane 4, each with its reason: a wrapped,
+  staked or bridged product of a token that already trades is not a launch of
+  its own.
 - Versioned pools (aave-v3, aerodrome-slipstream) record a token that trades,
   so they are not pre-token launches.
 

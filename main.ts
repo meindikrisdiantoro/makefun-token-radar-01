@@ -1,10 +1,11 @@
 // Token Radar: a working token-radar-01 entry (Node 22, standard library only).
 //
 // The program reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), fits its
-// own value model from the snapshot's live-token peers and tests the fit held-out twice
-// (lib/model.ts), scores every rankable pre-token protocol, writes the ranked board to
-// /output/board.json, and copies this repository's dashboard/ and screenshots/ to /output. Last, it
-// writes /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
+// own value model from the snapshot's live-token peers and tests the fit held-out four ways
+// (lib/model.ts), scores every rankable pre-token protocol as launch value x launch odds, sorts
+// all 758 protocols into four named lanes, writes the ranked board to /output/board.json, and
+// copies this repository's dashboard/ and screenshots/ to /output. Last, it writes
+// /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
 //
 // The dashboard is a static page, no framework and no network: dashboard/index.html, dashboard/app.css
 // and dashboard/app.js read /output/data.js, which this program writes from the same board.
@@ -43,7 +44,11 @@ if (!existsSync(inputFile)) {
 const out = arg('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 
 const snapshot = parseSnapshot(readFileSync(inputFile, 'utf8'));
-const { board, radar, fit } = buildRadar(snapshot);
+/** The SHA-256 of a file's bytes, for the byte-for-byte check below. */
+function sha256(path: string): string {
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+const { board, radar, fit } = buildRadar(snapshot, sha256(join(here, 'main.ts')));
 const issue = boardIssue(board, snapshot);
 if (issue !== null) {
   process.stderr.write(`token radar: the model wrote a board the gate refuses: ${issue}\n`);
@@ -86,11 +91,6 @@ for (const name of shots) {
   }
 }
 
-/** The SHA-256 of a file's bytes, for the byte-for-byte check below. */
-function sha256(path: string): string {
-  return createHash('sha256').update(readFileSync(path)).digest('hex');
-}
-
 /** Refuse to hand in a copy that is not byte-for-byte the file it came from. */
 function verifyCopy(from: string, to: string): void {
   if (sha256(from) !== sha256(to)) {
@@ -129,12 +129,16 @@ if (!readFileSync(dossierPath).equals(Buffer.from(buildDossier(out, { text_max_b
   process.exit(1);
 }
 
-const verdicts = { Farm: 0, Marginal: 0, Skip: 0 };
+const verdicts = { Robust: 0, Farm: 0, Thin: 0, Skip: 0 };
 for (const r of board) verdicts[r.farm_verdict.verdict]++;
+const loo = fit.odds_evidence.brier.find((b) => b.method === 'leave-one-out, direct age')!;
 process.stdout.write(
-  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.above_floor_size} above the floor, ${radar.live_size} live set aside, ${radar.excluded_size} set aside with reasons)\n` +
-    `token radar: model ${radar.model_version} fitted on ${fit.peers} live peers: implied = ${radar.model.base_coeff} x TVL^${radar.model.tvl_exponent} x growth x maturity; held-out mean log-RMSE fitted ${fit.fitted_mean_log_rmse} vs house ${fit.house_mean_log_rmse}\n` +
-    `token radar: farm verdicts: ${verdicts.Farm} Farm, ${verdicts.Marginal} Marginal, ${verdicts.Skip} Skip\n` +
+  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.above_floor_size} above the floor, ${radar.live_priced_size} priced comps, ${radar.live_unpriced_size} on record unpriced, ${radar.excluded_size} set aside with reasons)\n` +
+    `token radar: lanes 1-758: ${radar.lanes.map((l) => `${l.count} ${l.name}`).join(' + ')} = ${radar.total_accounted}\n` +
+    `token radar: model ${radar.model_version} fitted on ${fit.peers} live peers: launch = ${radar.model.base_coeff} x TVL^${radar.model.tvl_exponent} x growth x maturity; implied = launch x odds; held-out mean log-RMSE fitted ${fit.fitted_mean_log_rmse} vs house ${fit.house_mean_log_rmse}\n` +
+    `token radar: odds Brier leave-one-out direct age ${loo.brier} vs base ${loo.base_brier} (inverted age ${fit.odds_evidence.brier.find((b) => b.method === 'leave-one-out, inverted age')!.brier}); range honesty P25-P75 ${fit.range_honesty.p25_75_coverage} (stated 0.5), P10-P90 ${fit.range_honesty.p10_90_coverage} (stated 0.8) over ${fit.range_honesty.n} peers\n` +
+    `token radar: bootstrap 200 refits: slope P10/P50/P90 ${fit.bootstrap.slope_p10}/${fit.bootstrap.slope_p50}/${fit.bootstrap.slope_p90}; board totals launch $${radar.board_total_launch_usd.toLocaleString('en-US')}, implied $${radar.board_total_implied_usd.toLocaleString('en-US')}\n` +
+    `token radar: farm tiers: ${verdicts.Robust} Robust, ${verdicts.Farm} Farm, ${verdicts.Thin} Thin, ${verdicts.Skip} Skip (at a $1,000 ticket: ${radar.farm_tiers_1000.Robust} Robust, ${radar.farm_tiers_1000.Farm} Farm, ${radar.farm_tiers_1000.Thin} Thin, ${radar.farm_tiers_1000.Skip} Skip)\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n` +
     `token radar: verified ${board.length} rows on disk, ${3 + shots.length} copied files byte-identical\n`,
 );
