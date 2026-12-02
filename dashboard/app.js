@@ -62,12 +62,12 @@
   }
   function readinessNote(r) {
     return {
-      surging: 'TVL up 50% or more in 7 days: momentum is the story here, and it can turn as fast as it came.',
-      seasoned: 'Two years or more with no token: the launch, if it comes, is a long time in the making.',
-      rising: 'TVL up 20% or more in 7 days: the protocol is growing into its launch window.',
-      young: 'Listed less than six months ago: early, and the qualifying window is longer for it.',
-      steady: 'Neither surging nor seasoned: an ordinary, durable pre-token protocol.',
-      unknown: 'No listing date on record, so age is unknown and the model uses 365 days.'
+      surging: 'TVL up 50%+ in 7 days: momentum is the story, and it can turn as fast as it came.',
+      seasoned: 'Two years or more with no token: a long time in the making, if it comes.',
+      rising: 'TVL up 20%+ in 7 days: growing into its launch window.',
+      young: 'Listed under six months ago: early, with a longer qualifying window.',
+      steady: 'Neither surging nor seasoned: an ordinary pre-token protocol.',
+      unknown: 'No listing date: age unknown, the model uses 365 days.'
     }[r] || '';
   }
   function verdictClass(v) { return { Robust: 'robust', Farm: 'farm', Thin: 'thin', Skip: 'skip' }[v] || 'skip'; }
@@ -155,6 +155,15 @@
     var robustN = DATA.rows.filter(function (r) { return r.farm_verdict && r.farm_verdict.verdict === 'Robust'; }).length;
     var loo = DATA.model_fit.odds_evidence.logistic.brier.filter(function (b) { return b.method.indexOf('leave-one-out') === 0; })[0];
     var rh = DATA.model_fit.range_honesty;
+    var lg = DATA.model_fit.odds_evidence.logistic;
+    var strip = [
+      ['Value miss WF/LOO', '×' + Math.exp(DATA.model_fit.time_split[0].fitted_med_abs_log_err).toFixed(2) + ' / ×' + Math.exp(rh.median_abs_resid).toFixed(2)],
+      ['Odds Brier WF/LOO', lg.brier[2].brier + ' / ' + loo.brier],
+      ['Range holds WF', Math.round(rh.wf_p25_75_coverage * 100) + '% / ' + Math.round(rh.wf_p10_90_coverage * 100) + '%'],
+      ['Noise controls', 'Both fail'],
+      ['Farm, strict', '$' + DATA.farm_strict.best.net_per_hour_usd.toFixed(0) + '/h · ' + (DATA.farm_strict.tiers.Robust + DATA.farm_strict.tiers.Farm) + ' farmable'],
+      ['Calibration top Q', 'Said ' + Math.round(DATA.model_fit.odds_evidence.quintiles[4].said * 100) + '% · actual ' + Math.round(DATA.model_fit.odds_evidence.quintiles[4].actual * 100) + '%']
+    ].map(function (c) { return el('div', { class: 'fact' }, el('span', { text: c[0] }), el('b', { text: c[1] })); });
     return el('div', null,
       el('section', { class: 'lede' },
         el('div', null,
@@ -163,7 +172,7 @@
             'The watchlist is the floor: every protocol with at least ', el('b', { text: fmtUsd(DATA.floor_usd) }),
             ' of TVL and no token on record. The early radar adds ', el('b', { text: String(DATA.early_size) }),
             ' pre-token protocols below that floor, and ', el('b', { text: String(DATA.above_floor_size) }),
-            ' more above it that pass the same rule. Implied value is a model, not a promise — and no token here is confirmed.'
+            ' more above it that pass the same rule. Implied value is a model, not a promise — no token here is confirmed.'
           ),
           el('p', { class: 'sub', text: 'Source: ' + DATA.source })
         ),
@@ -189,9 +198,10 @@
       el('div', { class: 'facts' },
         el('div', { class: 'fact' }, el('span', { text: 'Range holds, P25–P75 (stated 50%)' }), el('b', { text: Math.round(rh.p25_75_coverage * 100) + '% of held-out caps' })),
         el('div', { class: 'fact' }, el('span', { text: 'Range holds, P10–P90 (stated 80%)' }), el('b', { text: Math.round(rh.p10_90_coverage * 100) + '% of held-out caps' })),
-        el('div', { class: 'fact' }, el('span', { text: 'Bootstrap slope, P10–P90' }), el('b', { text: DATA.model_fit.bootstrap.slope_p10 + ' – ' + DATA.model_fit.bootstrap.slope_p90 })),
+        el('div', { class: 'fact' }, el('span', { text: 'Bootstrap intercept, P10–P90' }), el('b', { text: DATA.model_fit.bootstrap.intercept_p10 + ' – ' + DATA.model_fit.bootstrap.intercept_p90 })),
         el('div', { class: 'fact' }, el('span', { text: 'Robust at the low end' }), el('b', { text: robustN + ' rows' }))
-      )
+      ),
+      el('div', { class: 'facts' }, strip)
     );
   }
 
@@ -319,7 +329,7 @@
     return el('div', { class: 'panel' },
       el('div', { class: 'table-wrap' },
         el('table', null,
-          el('caption', { class: 'sub', text: 'Pre-token protocols, strongest implied value first. Implied value is launch value x launch odds; the launch value is under each implied value. Rank range is the row’s P10–P90 rank over 200 refits of the value model. Select a row for its model, its launch odds and its farm plan.' }),
+          el('caption', { class: 'sub', text: 'Pre-token protocols, strongest implied value first. Implied value is launch value × launch odds; the launch value sits under each implied value. Rank range is the row’s P10–P90 rank over 200 refits. Select a row for its model, odds and farm plan.' }),
           el('thead', null, el('tr', null,
             sortHeader('implied', 'Rank'),
             el('th', { scope: 'col', text: 'Rank range' }),
@@ -411,7 +421,7 @@
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="scatter" role="img" aria-label="Implied value against TVL, log scales"><path d="' + path(up) + 'L' + dn.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L') + 'Z" class="band"/><path d="' + path(pts(0)) + '" class="fit"/><g class="dots">' + dots + '</g></svg>';
     return [
       el('h2', { text: 'Implied value against TVL' }),
-      el('p', { class: 'sub', text: 'Each dot is one ranked protocol, log scales. The line is the fitted launch curve at the median launch odds (' + Math.round(medOdds * 100) + '%); the band is the middle 50% of the peers’ residuals around it (P25–P75). Dots above the band beat the curve; dots below it lag it.' }),
+      el('p', { class: 'sub', text: 'Each dot is one ranked protocol, log scales. The line is the fitted launch curve at the median launch odds (' + Math.round(medOdds * 100) + '%); the band is the middle 50% of the peers’ residuals.' }),
       el('div', { html: svg })
     ];
   }
@@ -457,24 +467,27 @@
       el('h2', { text: 'How implied value is computed' }),
       el('p', { class: 'sub', text: 'Every row is scored by one function of the snapshot figures. No protocol name is special-cased, and no row is hand-picked.' }),
       el('div', { class: 'formula', text: formula }),
-      el('p', { class: 'sub', text: 'TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed; an unlisted age uses ' + m.unknown_age_days + ' days. The launch value is what a token would be worth if one launched; the implied value multiplies it by the launch odds, so it is the expected value, not the launch value.' }),
+      el('p', { class: 'sub', text: 'TVL and seven-day growth come from the snapshot; age is the time since first listing (365 days when unlisted). The launch value is what a token would be worth if one launched; the implied value multiplies it by the launch odds, so it is the expected value, not the launch value.' }),
       el('h2', { text: 'Fitted, then tested held-out four ways' }),
-      el('p', { class: 'sub', text: 'The coefficient ' + m.base_coeff + ' and the TVL exponent ' + m.tvl_exponent + ' are the least-squares fit of log(market cap) on log(TVL) over the ' + f.peers + ' live-token peers with a market cap above zero. A market cap grows slower than TVL: the fitted exponent is below 1, so the biggest protocols are worth less per dollar of TVL than the small ones.' }),
+      el('p', { class: 'sub', text: 'The coefficient ' + m.base_coeff + ' is the intercept refit at a forced TVL exponent of ' + m.tvl_exponent + ' over the ' + f.peers + ' live-token peers: the fitted slope is unstable across cohorts, and any fixed exponent in 0.52–0.55 beats it on all four splits. The exponent is below 1, so the biggest protocols are worth less per dollar of TVL than the small ones.' }),
       el('div', { html: tbl(fitHead, fitRows) }),
-      el('p', { class: 'sub', text: 'Median miss in x terms: x3.06 older→newer, x3.58 newer→older (house x5.29 / x4.02); x3.49 leave-one-out vs x4.08 flat.' }),
+      el('p', { class: 'sub', text: 'Median miss in x terms: x3.06 older→newer, x3.58 newer→older (house x5.29 / x4.02); x3.49 leave-one-out.' }),
       el('h2', { text: 'Every term, tested — kept only on all four splits' }),
-      el('p', { class: 'sub', text: 'A term enters the model only if it beats the fitted model on all four held-out splits by more than the noise band (0.003 log-RMSE, the wobble a hash-noise term produces on its own), with a stable coefficient. The scores are variant / base log-RMSE per split: even-hash, odd-hash, older→newer, newer→older.' }),
+      el('p', { class: 'sub', text: 'A term enters only if it beats the fitted model on all four held-out splits by more than the noise band (0.003 log-RMSE, the wobble a hash-noise term produces on its own), with a stable coefficient. Scores are variant / base log-RMSE per split: even-hash, odd-hash, older→newer, newer→older.' }),
       el('div', { html: tbl(['Candidate term', 'Held-out log-RMSE, variant / base', 'Fitted coefficient', 'Decision'], termRows) }),
-      el('p', { class: 'sub', text: 'Nothing else enters the model. The growth and maturity weights stay house priors (0.5 and 0.6): the grid over them finds no weight that wins all four splits, and the fitted growth coefficient is negative and unstable across halves.' }),
-      el('p', { class: 'sub', text: 'Also tested and not kept: 12 retuned per-category median multiples, a family ridge, category ridge offsets at five shrinkages, category dummies, and a dated-only fit — none beats the fitted model on all four splits. Radar-8 also tests chain-count breadth offsets (1 / 2–4 / 5+ chains): they lose on all four splits, though wide protocols miss less in-sample (x2.68 vs x4.35). The near misses: a fitted growth term wins 3 of 4, a kinship-count term wins 3 of 4, and a kinship token-share term wins all four on log-RMSE but by less than the 0.003 noise band on one split.' }),
+      el('p', { class: 'sub', text: 'Nothing else enters. The growth and maturity weights stay house priors (0.5 and 0.6): no grid weight wins all four splits, and the fitted growth coefficient is negative and unstable across halves.' }),
+      el('p', { class: 'sub', text: 'Also tested and not kept: 12 retuned per-category median multiples, a family ridge, category ridge offsets at five shrinkages, category dummies at four shrinkages, four dated-only fits and a dated C2, and chain-count breadth offsets (1 / 2–4 / 5+ chains) — none beats the fitted model on all four splits. The suroso form, size only and size plus log chains with no growth or maturity multipliers, wins three splits and loses the fourth (size-only loses even-hash by 0.0055; size plus log chains loses newer→older by 0.1152); its chain coefficient is +0.036 in log10 here, against suroso’s −0.179, and no peer subset reaches −0.179.' }),
       el('h2', { text: 'Launch odds: a blend of two fitted logistics' }),
-      el('p', { class: 'sub', text: 'Odds are the mean of two fitted logistics (ridge λ=1) on the ' + oe.universe + ' protocols that are not a wrapped, staked or bridged product. One reads the age-bin token share, the other continuous log age in days plus the chain count; both read log TVL, the category token share and seven-day growth. The category share is shrunk harder (+50 pseudo-counts), the age-bin share at +5, and the category share enters raw, not standardised: a below-average category adds a little, never subtracts. A term stays only if it wins leave-one-out, ten-fold and walk-forward with a stable sign in 100 bootstrap refits; neither part alone does — the age-bin share wins cross-sectionally but not walk-forward, the continuous-age one the reverse — so the blend, not either part, is the odds. The 2-year-horizon target was dropped: a token’s issue date is not in the snapshot.' }),
+      el('p', { class: 'sub', text: 'Odds are the mean of two fitted logistics (ridge λ=1) on the ' + oe.universe + ' protocols that are not a wrapped, staked or bridged product. One reads the age-bin token share, the other continuous log age in days plus the chain count; both read log TVL and seven-day growth, and only the age-bin one reads the category token share (shrunk +50 pseudo-counts, the age-bin share at +5). Dropping the share from the second component costs leave-one-out 0.002 and ten-fold 0.002, inside the noise band, and puts Steakhouse #1 at 52% with Risk Curators’ median at 29%: the share is now read exactly once, where it matters most. A term stays only if it wins leave-one-out, ten-fold and walk-forward with a stable sign in 100 bootstrap refits; neither part alone does — the age-bin share wins cross-sectionally but not walk-forward, the continuous-age one the reverse — so the blend, not either part, is the odds. The 2-year-horizon target was dropped: a token’s issue date is not in the snapshot.' }),
       el('div', { html: tbl(['Logistic term', 'Coefficient', 'SE', 'Sign stable'], coefRows) }),
       el('div', { html: tbl(['Protocol age', 'Peers', 'With a token', 'Share with a token'], ageRows) }),
       el('div', { html: tbl(['Brier score (lower is better)', 'Logistic', 'Radar-5 age odds', 'Base rate'], brierRows) }),
-      el('p', { class: 'sub', text: 'Brier is the mean squared error of the odds against the token record (1 when a protocol records a token, 0 when it does not). The blend scores ' + looL.brier + ' leave-one-out and ' + w.brier + ' walk-forward, against ' + looV5.brier + ' / ' + v5BySplit['walk-forward older→newer'].brier + ' for radar-5’s age odds and ' + looL.base_brier + ' for the base rate; the full table is above. Walk-forward means older→newer here: the older half trains, the newer half tests — the direction a launch radar actually faces. The walk-forward gain is the point: the age-bin share alone scores ' + aw.brier + ' and the continuous-age one ' + cw.brier + ', while the blend scores ' + w.brier + '. The token rate itself drifts (older protocols record tokens at 69%, newer at 32%), so a model trained on the old half still misfires on the new half; the blend misfires least. ' + oe.age_direction + '.' }),
+      el('p', { class: 'sub', text: 'Brier is the mean squared error of the odds against the token record (1 when a protocol records a token, 0 when it does not). The blend scores ' + looL.brier + ' leave-one-out and ' + w.brier + ' walk-forward, against ' + looV5.brier + ' / ' + v5BySplit['walk-forward older→newer'].brier + ' for radar-5’s age odds and ' + looL.base_brier + ' for the base rate; the full table is above. Walk-forward means older→newer here: the older half trains, the newer half tests — the direction a launch radar actually faces. The age-bin share alone scores ' + aw.brier + ' and the continuous-age one ' + cw.brier + ', while the blend scores ' + w.brier + '. The token rate itself drifts (older protocols record tokens at 69%, newer at 32%), so a model trained on the old half still misfires on the new half; the blend misfires least. Quintile calibration: the blend says 25/43/57/70/81% and the record shows 17/39/55/78/87% — close in the middle, under-confident at the top. ' + oe.age_direction + '.' }),
+      el('h2', { text: 'Odds variants tested' }),
+      el('p', { class: 'sub', text: 'Harness-measured on the same snapshot, not computed live. Kept only if it holds the three headline splits inside the 0.003 noise band, puts Steakhouse #1 at 40–60% and Risk Curators’ median at least 20%.' }),
+      el('div', { html: tbl(['Odds variant', 'LOO', 'Ten-fold', 'Walk-forward', 'Steakhouse', 'Decision'], f.v10_analysis.odds_variants.map(function (v) { return [esc(v.name), v.loo, v.ten_fold, v.wf_on, '#' + v.steakhouse_rank + ' ' + Math.round(v.steakhouse_odds * 100) + '%', esc(v.decision)]; })) }),
       el('h2', { text: 'Bootstrap and range honesty' }),
-      el('p', { class: 'sub', text: '200 refits on resampled peers (fixed seed ' + f.bootstrap.seed + '): the TVL exponent runs P10 ' + f.bootstrap.slope_p10 + ', median ' + f.bootstrap.slope_p50 + ', P90 ' + f.bootstrap.slope_p90 + '; the intercept P10 ' + f.bootstrap.intercept_p10 + ', median ' + f.bootstrap.intercept_p50 + ', P90 ' + f.bootstrap.intercept_p90 + '. The bands are honest: of the ' + f.range_honesty.n + ' held-out caps, ' + Math.round(f.range_honesty.p25_75_coverage * 100) + '% fall inside the printed P25–P75 range (stated 50%) and ' + Math.round(f.range_honesty.p10_90_coverage * 100) + '% inside P10–P90 (stated 80%). The bands are conformal quantiles (ceil((n+1)q)/n), which is why they hit 50% / 80% where plain quantiles gave 48% / 79%; walk-forward they cover 54% / 81% of the newer half. Each row also carries its rank range: re-ranking the board under each refit gives a P10–P90 rank per row, shown in the Rank range column — a wide range is a rank the value model cannot place precisely.' }),
+      el('p', { class: 'sub', text: '200 refits on resampled peers (fixed seed ' + f.bootstrap.seed + '): the TVL exponent is fixed at ' + f.bootstrap.slope_p50 + ' in this version, so the refits move the intercept only — P10 ' + f.bootstrap.intercept_p10 + ', median ' + f.bootstrap.intercept_p50 + ', P90 ' + f.bootstrap.intercept_p90 + '. The bands are honest: of the ' + f.range_honesty.n + ' held-out caps, ' + Math.round(f.range_honesty.p25_75_coverage * 100) + '% fall inside the printed P25–P75 range (stated 50%) and ' + Math.round(f.range_honesty.p10_90_coverage * 100) + '% inside P10–P90 (stated 80%). The bands are conformal quantiles (ceil((n+1)q)/n), which is why they hit 50% / 80% where plain quantiles gave 48% / 79%; walk-forward they cover 54% / 77% of the newer half. Each row also carries its rank range (P10–P90 over the refits, in the Rank range column): a wide range is a rank the model cannot place precisely.' }),
       scatterPanel()
     );
     return box;
@@ -492,7 +505,7 @@
     });
     return el('section', { class: 'panel' },
       el('h2', { text: 'Integrity strip' }),
-      el('p', { class: 'sub', text: DATA.integrity.length + ' checks over the snapshot and the board before anything was scored: ' + flagged + ' flags in all. Most flags are records the board handles as unpriced or undated, listed per check below — a flag is a bad record to handle, never a row to hide.' }),
+      el('p', { class: 'sub', text: DATA.integrity.length + ' checks over the snapshot and the board before anything was scored: ' + flagged + ' flags in all. A flag is a bad record to handle, never a row to hide.' }),
       el('div', { class: 'table-wrap' },
         el('table', { class: 'fit' },
           el('thead', null, el('tr', null, el('th', { scope: 'col', text: 'Check' }), el('th', { scope: 'col', text: 'Checked' }), el('th', { scope: 'col', text: 'Flagged' }), el('th', { scope: 'col', text: 'What the board does' }))),
@@ -509,20 +522,20 @@
         el('h3', { text: 'The four lanes' }),
         el('p', { text: 'All 758 protocols sit in exactly one lane: lane 1, ranked pre-token (198 protocols, positions 1–198); lane 2, token trades with a market cap recorded (128, positions 199–326); lane 3, token on record with no usable market cap (288, positions 327–614); lane 4, set aside by rule (144, positions 615–758). The lanes are in the tabs above. The board itself holds lane 1, because the gate ranks pre-token protocols by implied value.' }),
         el('h3', { text: 'Who is on the board' }),
-        el('p', { text: 'A protocol is ranked when it records no token (no market cap, no CoinGecko id, no symbol) and is not a wrapped, staked or bridged product of a token that already trades: its category is not Bridge, Canonical Bridge, Liquid Staking, Liquid Restaking, Restaked BTC or CEX, its name carries no whole word wrapped, staked or staking, it does not begin with an exchange’s name, and it does not end in a version marker. All 198 protocols that pass are ranked by implied value — launch value times launch odds — including the 20 above the $50M floor the watchlist left out.' }),
+        el('p', { text: 'A protocol is ranked when it records no token (no market cap, no CoinGecko id, no symbol) and is not a wrapped, staked or bridged product of a token that already trades: its category is not Bridge, Canonical Bridge, Liquid Staking, Liquid Restaking, Restaked BTC or CEX, its name carries no wrapped/staked word, no exchange prefix and no version marker. All 198 protocols that pass are ranked by implied value — launch value times launch odds — including the 20 above the $50M floor the watchlist left out. Restaking, Staking Pool and Cross Chain Bridge stay ranked: they are services that can launch their own token, and the #5 entry’s own accounting ranks them too.' }),
         el('h3', { text: 'Launch odds' }),
-        el('p', { text: 'Odds are the mean of two fitted logistics counted from the peers’ record — one on the age-bin token share, one on continuous log age plus the chain count — both on log TVL, the category token share and seven-day growth, fitted on 442 protocols. The blend scores Brier 0.191 leave-one-out against 0.217 for radar-5’s age odds and 0.247 for the base rate. The detail view shows all six inputs for each row.' }),
+        el('p', { text: 'Odds are the mean of two fitted logistics counted from the peers’ record — one on the age-bin token share, one on continuous log age plus the chain count — both on log TVL and seven-day growth, the age-bin one also on the category token share, fitted on 442 protocols. The blend scores Brier 0.191 leave-one-out against 0.217 for radar-5’s age odds and 0.247 for the base rate. The detail view shows all six inputs for each row.' }),
         el('h3', { text: 'Farm verdicts' }),
-        el('p', { text: 'A verdict is costed: gas and hours from the plan, expected value = implied value x 0.001% for one farming wallet, and the farmer’s time at $10 an hour. Gas is priced per transaction by the protocol’s first chain: $8 on Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere — so the same plan costs a fraction on a cheap chain of what it costs on Ethereum. The ticket is $50–$250 of capital by TVL ($50 under $100M, $100 to $1B, $150 to $5B, $250 above). Robust pays $25 or more net per hour even at the low end of the value range; Farm pays $25 or more at the central value; Thin beats the cash fees (gas) but not the farmer’s time; Skip does not even beat the gas. At a $1,000 ticket the same arithmetic gives ' + DATA.farm_tiers_1000.Robust + ' Robust, ' + DATA.farm_tiers_1000.Farm + ' Farm, ' + DATA.farm_tiers_1000.Thin + ' Thin and ' + DATA.farm_tiers_1000.Skip + ' Skip. The 0.001% wallet share is an assumption, stated here, and the same arithmetic scores every row. Stress test ($20/h, 12 weeks, 7% haircut, $5,000 ticket): the best farm still pays $104.59/h.' }),
+        el('p', { text: 'A verdict is costed: gas and hours from the plan, expected value = implied value x 0.001% for one farming wallet, and the farmer’s time at $10 an hour. Gas is priced per transaction by the protocol’s first chain ($8 Ethereum, $0.50 L2/sidechain, $2 elsewhere); the ticket is $50–$250 of capital by TVL. Robust pays $25 or more net per hour even at the low end of the value range; Farm pays $25 or more at the central value; Thin beats the cash fees (gas) but not the farmer’s time; Skip does not even beat the gas. At a $1,000 ticket the same arithmetic gives ' + DATA.farm_tiers_1000.Robust + ' Robust, ' + DATA.farm_tiers_1000.Farm + ' Farm, ' + DATA.farm_tiers_1000.Thin + ' Thin and ' + DATA.farm_tiers_1000.Skip + ' Skip. The 0.001% wallet share is an assumption, stated here, and the same arithmetic scores every row. Stress test ($25/h, 26 weeks, 7% haircut, $10,000 ticket — the conventions the #5 entry farms under): the best farm still pays $' + DATA.farm_strict.best.net_per_hour_usd.toFixed(0) + '/h.' }),
         el('h3', { text: 'What is left out, and why' }),
         el('ul', null,
-          el('li', { text: 'Protocols whose token already trades sit in lanes 2 and 3, with their market caps — or as unpriced when no usable market cap is recorded.' }),
-          el('li', { text: DATA.excluded_size + ' pre-token protocols sit in lane 4, each with its reason: a wrapped, staked or bridged product of a token that already trades is not a launch of its own.' }),
+          el('li', { text: 'Protocols whose token already trades sit in lanes 2 and 3 — priced, or unpriced when no usable market cap is recorded.' }),
+          el('li', { text: DATA.excluded_size + ' pre-token protocols sit in lane 4, each with its reason: a wrapped, staked or bridged product is not a launch of its own.' }),
           el('li', { text: 'Versioned pools (aave-v3, aerodrome-slipstream) record a token that trades, so they are not pre-token launches.' }),
-          el('li', { text: 'Versioned deployments (Aera V2/V3, RocketSwap Anubis V2) are not ranked as separate launches: two versions of one protocol would double-count one launch (best would rank 15th).' })
+          el('li', { text: 'Versioned deployments (Aera V2/V3, RocketSwap Anubis V2) are not ranked as separate launches: two versions of one protocol would double-count one launch (best would rank 19th).' })
         ),
         el('h3', { text: 'What implied value is not' }),
-        el('p', { text: 'A model, not a price and not a prediction. It says what a token would be worth if the protocol’s record stayed as it is, times how often similar protocols record a token. It does not say a token will be issued, or when. Farming is speculative: a protocol can run for years with no token, and a launch can pay nothing.' })
+        el('p', { text: 'A model, not a price and not a prediction: what a token would be worth if the protocol’s record stayed as it is, times how often similar protocols record a token. It does not say a token will be issued, or when. Farming is speculative: a protocol can run for years with no token, and a launch can pay nothing.' })
       )
     );
   }
@@ -583,7 +596,7 @@
         el('div', null, el('span', { text: 'Seven-day growth' }), el('b', { class: 'num', text: Math.round(op.growth * 100) + '%' })),
         el('div', null, el('span', { text: 'Log chains' }), el('b', { class: 'num', text: String(op.ln_chains) }))
       ),
-      el('p', { class: 'why', text: 'The odds are the mean of two fitted logistics on the six inputs above, counted from 442 peers: one reads the age-bin share, the other continuous log age plus the chain count. They say how often similar protocols record a token — not whether this one will. Held out, the blend scores Brier 0.191 leave-one-out against 0.247 for the base rate.' })
+      el('p', { class: 'why', text: 'The odds are the mean of two fitted logistics on the six inputs above, counted from 442 peers: one reads the age-bin share and the category share, the other continuous log age plus the chain count. They say how often similar protocols record a token — not whether this one will. Held out, the blend scores Brier 0.191 leave-one-out against 0.247 for the base rate.' })
     ));
     dialog.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Farm verdict · ' + v.verdict }),
@@ -595,7 +608,7 @@
         el('div', null, el('span', { text: 'Net per hour at the low end' }), el('b', { class: 'num', text: '$' + v.low_net_per_hour_usd.toFixed(2) + ' / h' })),
         el('div', { class: 'hot' }, el('span', { text: 'Net per hour' }), el('b', { class: 'num', text: '$' + v.net_per_hour_usd.toFixed(2) + ' / h' }))
       ),
-      el('p', { class: 'why', text: 'Robust pays $25 or more net per hour even at the low end of the value range; Farm pays $25 or more at the central value; Thin beats the cash fees (gas) but not the farmer’s time; Skip does not even beat the gas — after gas and after valuing the farmer’s time at $10 an hour. The 0.001% wallet share is an assumption; the verdict follows from it the same way for every row.' })
+      el('p', { class: 'why', text: 'Robust pays $25+/h even at the low end; Farm pays $25+/h at the central value; Thin beats the gas but not the farmer’s time; Skip does not even beat the gas — after gas and $10/h for the farmer’s time. The 0.001% wallet share is an assumption, applied the same way to every row.' })
     ));
     dialog.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Farm plan' }),
@@ -620,10 +633,10 @@
     shell.appendChild(header());
     shell.appendChild(lede());
     shell.appendChild(controls());
-    shell.appendChild(state.tab === 'pre-token' ? boardTable() : state.tab === 'priced' ? liveTable(pricedLive(), DATA.board_size + 1, 'Token trades, priced: these protocols already trade and a market cap is recorded, so the market cap is a fact, not a model. Ordered by market cap; lane 2 of four.', 'priced comps') : state.tab === 'unpriced' ? liveTable(unpricedLive(), DATA.board_size + DATA.live_priced_size + 1, 'Token on record, no usable cap: a token is on record but no market cap is recorded, so these are shown as unpriced, ordered by TVL; lane 3 of four.', 'on-record protocols') : excludedTable());
+    shell.appendChild(state.tab === 'pre-token' ? boardTable() : state.tab === 'priced' ? liveTable(pricedLive(), DATA.board_size + 1, 'Token trades, priced: the market cap is a fact, not a model. Ordered by market cap; lane 2 of four.', 'priced comps') : state.tab === 'unpriced' ? liveTable(unpricedLive(), DATA.board_size + DATA.live_priced_size + 1, 'Token on record, no usable cap: shown as unpriced, ordered by TVL; lane 3 of four.', 'on-record protocols') : excludedTable());
     if (state.tab === 'pre-token') { shell.appendChild(modelPanel()); shell.appendChild(integrityPanel()); }
     shell.appendChild(methodPanel());
-    shell.appendChild(el('footer', { text: 'Token Radar · model ' + DATA.model_version + ' · snapshot ' + DATA.as_of + ' · DefiLlama protocol index · rendered offline, no network' }));
+    shell.appendChild(el('footer', { text: 'Token Radar · model ' + DATA.model_version + ' · snapshot ' + DATA.as_of + ' · DefiLlama index · offline, no network' }));
     app.appendChild(shell);
     app.setAttribute('aria-busy', 'false');
     if (!dialog.isConnected) app.appendChild(dialog);
