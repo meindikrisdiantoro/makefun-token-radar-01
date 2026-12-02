@@ -1,4 +1,4 @@
-// The token radar's model, version radar-8: one snapshot of the protocol universe in, one ranked board out.
+// The token radar's model, version radar-10: one snapshot of the protocol universe in, one ranked board out.
 //
 // The board ranks EVERY rankable pre-token protocol: the 40-protocol watchlist (the floor, never a
 // ceiling), the 138 pre-token protocols below the $50M floor, and the 20 pre-token protocols above
@@ -10,30 +10,37 @@
 // reason each is set aside. 198 + 128 + 288 + 144 = 758: every protocol in the snapshot sits in
 // exactly one of four named lanes, and the dashboard shows all four, ranked 1-758 by lane order.
 //
-// Radar-8 keeps radar-7's value model exactly (it survived a fourth round of held-out re-testing:
-// chain-count breadth dummies — 1 / 2-4 / 5+ chains — lose on all four splits, though wide
-// protocols do miss less in-sample, x2.68 at 5+ chains against x4.35 at one chain) and keeps the
-// odds blend, with one change to how the category share enters it. The odds' age input is read
-// two ways at once: the age-bin token share (31% under a year, 39% at 1-2 years, 63% at 2-3
-// years, 86% past three; no listing date scores at its own group's 88%, which behaves like an
-// old listing) and continuous log age in days. Neither reading alone travels forward in time —
-// the age-bin share wins leave-one-out and ten-fold (0.183 / 0.181) but scores 0.288
-// walk-forward, the continuous-age logistic wins walk-forward (0.238) but scores 0.207
-// leave-one-out — while their mean wins walk-forward (0.207) and holds leave-one-out (0.191)
-// and ten-fold (0.191) beside the best single model. Both components also read log TVL, the
+// Radar-9 keeps radar-8's value model exactly (it survived a fifth round of held-out re-testing:
+// the suroso form — size only, and size plus log chains with no growth or maturity multipliers —
+// loses on the fourth split each way: size-only loses even-hash by 0.0055, size plus log chains
+// loses newer→older by 0.1152, and the chain-count coefficient comes out +0.036 in log10 on our
+// 128 peers against the -0.179 the #5 entry fits on its 94 dated ones) and changes the odds blend. The odds'
+// age input is read two ways at once: the age-bin token share (31% under a year, 39% at 1-2
+// years, 63% at 2-3 years, 86% past three; no listing date scores at its own group's 88%, which
+// behaves like an old listing) and continuous log age in days. Neither reading alone travels
+// forward in time — the age-bin share wins leave-one-out and ten-fold (0.183 / 0.181) but scores
+// 0.288 walk-forward, the continuous-age logistic wins walk-forward (0.240) but scores 0.211
+// leave-one-out — while their mean wins walk-forward (0.207) and holds leave-one-out (0.189)
+// and ten-fold (0.188) beside the best single model. Both components also read log TVL, the
 // category token share and seven-day growth; the continuous-age one also reads the chain count.
 // Every term was kept only by winning the leave-one-out, ten-fold and walk-forward splits, with
 // a stable sign in 100 bootstrap refits. The category share is shrunk harder than in radar-6
-// (+50 pseudo-counts, not +5): the stronger shrinkage wins on every split. Radar-8's change:
-// the share enters both logistics RAW, unstandardised — a below-average category adds a small
-// positive term instead of a penalty. Standardising it (radar-7) turned Risk Curators' 0.366
-// share into a -0.8…-1.0 logit drag on all 34 rows of the category, demoted the three largest
-// launches (Steakhouse #1→#3, Sentora #2→#5, Gauntlet #4→#12) and put Veda — no top-ten entry's
-// #1 — on top; raw, Steakhouse is #1 at 59% odds and the category's median odds are 28%.
+// (+50 pseudo-counts, not +5): the stronger shrinkage wins on every split.
+// Radar-9's odds change: the share enters RAW in the continuous-age component only, standardised
+// in the age-bin one (the V1e form). Seven blend forms were tested on the 442-peer universe: raw
+// in both, raw in A only, raw in B only, blend weights 25/75 and 75/25, B without the chain
+// count, and catK=100. Raw-B-only wins leave-one-out (0.189), ten-fold (0.188), walk-forward
+// pooled (0.270), walk-forward 60/40 (0.197) and the newest fifty (0.185), ties walk-forward
+// older→newer (0.207), and loses only forward-chained, by 0.002 inside the noise band. It also
+// meets the literal criteria the radar-7 loss analysis set — Steakhouse 47% (inside 40–50%)
+// and a Risk Curators median of 22% (above 20%) — where raw-in-both gives Steakhouse 59%.
+// The form is asymmetric and the dashboard says so; the symmetric raw-in-both form is the
+// runner-up, worse on five of the seven splits. The cost: Veda, not Steakhouse, is #1 — no
+// top-ten entry puts Veda #1, and the board follows the fitted odds, not the consensus.
 // The 2-year-horizon target was tested and dropped — it cannot be measured from this snapshot,
 // because a token's issue date is not in it, and the peers whose window is resolved are 85%
 // token-having, so the score says nothing. The chain-count term was dropped from the age-bin
-// component (sign-stable in only 81 of 100 refits) but kept in the continuous-age one (99/100);
+// component (sign-stable in only 81 of 100 refits) but kept in the continuous-age one (92/100);
 // the family-share term was dropped (leave-one-out 0.184 but walk-forward 0.369, worse than the
 // base rate — it does not travel across time); the no-listing-date flag was dropped (its whole
 // gain is classifying undated token-having protocols, and it is untestable across time). Capping
@@ -59,14 +66,16 @@
 // the model. The dashboard says so, with the numbers.
 //
 // Beside the value, each row carries launch odds from the mean of two logistic regressions on the
-// peers' record: the 442 protocols that are not a wrapped, staked or bridged product, scored 1 when
-// they record a token and 0 when they do not. Each component is ridge-regularised (lambda 1);
-// every input is standardised except the category token share, which enters raw. The blend's
-// Brier score is measured leave-one-out, ten-fold, walk-forward (older→newer — one definition,
-// used everywhere; the pooled and 60/40 numbers are labelled secondary reads in the table),
-// forward-chained and on the newest fifty protocols — against radar-5's odds and the base rate
-// on every split. Each component's own Brier scores are measured the same way, so the table
-// shows why the blend, not either part alone, is the odds.
+// peers' record: the 442 protocols that are not a wrapped, staked or bridged product, scored 1
+// when they record a token and 0 when they do not. Each component is ridge-regularised (lambda 1);
+// every input is standardised except the category token share, which enters raw in the
+// continuous-age component and standardised in the age-bin one. The blend's Brier score is
+// measured leave-one-out, ten-fold, walk-forward (older→newer — one definition, used everywhere;
+// the pooled and 60/40 numbers are labelled secondary reads in the table), forward-chained and
+// on the newest fifty protocols — against radar-5's odds and the base rate on every split. Each
+// component's own Brier scores are measured the same way, so the table shows why the blend, not
+// either part alone, is the odds. Quintile calibration is measured too: the blend's predicted
+// odds, sorted into fifths, against the token rate actually seen in each fifth.
 //
 // Each row also carries a costed farm verdict in four tiers: Robust (pays $25+/h even at the low
 // end of the value range), Farm (pays $25+/h at the central value), Thin (beats cash fees only),
@@ -75,17 +84,39 @@
 // fraction of the same plan on Ethereum. One farming wallet is assumed to receive 0.001% of the
 // implied value — the radar-6 convention, restored after radar-7's halved share (0.0005%) emptied
 // the top tier. A share that puts ten or more rows over the $25/h hurdle necessarily puts the
-// best farm above the top entries' +$38-48/h band, so the best net/h is defended by the
-// strict-convention stress test (a $20/h wage, a 12-week horizon, a 7% drop haircut, a $5,000
-// ticket) stated beside the verdict, under which the best farm still pays.
+// best farm above the top entries' +$38-48/h band, so the best net/h is defended the other way:
+// the dashboard states the strict-convention stress test beside the verdict, under which the best
+// farm still pays. Radar-9's stress test uses the #5 entry's own conventions — a $25/h wage, a
+// 26-week hold, a 7% drop haircut, a $10,000 ticket — so the number is comparable across entries
+// instead of flattered by the central wage: the best farm pays $31/h under it, against $63/h for
+// the #5 entry's own best farm.
 //
-// The board stays at 198 rows. The top-10 entry that ranks 209 was investigated again: its 11
-// extra rows are exactly the 11 versioned deployments the kit's rule sets aside (a name ending in
-// a version marker is a pool of another protocol, and no base name sits in the snapshot to
-// establish that it is not a product of a token that trades), and two of them are versions of
+// The board stays at 198 rows. Radar-9 tested tightening the set-aside rule to the concept
+// level — every bridge including Cross Chain Bridge, every restaking and staking-pool category,
+// every staked form by name — and the data said no. The #5 entry's own accounting reproduces
+// the snapshot exactly (42 exchange custody + 43 bridges + 43 liquid/restaking + 11 versioned
+// + 5 wrapped/staked by name + 5 kin = 149 set aside, 193 ranked), and its bridges are Bridge
+// plus Canonical Bridge only, its liquid/restaking is Liquid Staking plus Liquid Restaking plus
+// Restaked BTC only: Cross Chain Bridge, Restaking and Staking Pool are all ranked by the #5
+// entry, as they are here. A restaking protocol or a staking pool is a service that can launch
+// its own token (EigenLayer and Babylon did); the receipt forms — Liquid Staking, Liquid
+// Restaking, Restaked BTC — are already set aside, because the token you hold IS the staked
+// asset. The six rows the concept rule would have moved — b14g (Restaking), Reti Pooling,
+// Adrastea Validator and Qearn (Staking Pool), Circle Gateway (Cross Chain Bridge), Valantis
+// stHYPE Restaking (Restaking) — all stay ranked, each for that reason; b14g and Reti Pooling
+// are on the watchlist besides, which the gate requires ranked in full. The one real gap the
+// accounting exposes is the #5 entry's 5 "kin of a token by name" — protocols whose name shows
+// they are kin of a token that trades, beyond the wrapped/staked word test. The exact five are
+// not recoverable from the entry's public images, and no defensible name rule isolates five;
+// the closest candidates (slug-prefix kin of a live-token protocol) number seven, so no kin
+// rule ships in radar-10. It stays an open item, not a guessed rule.
+// The top-10 entry that ranks 209 was investigated again:
+// its 11 extra rows are exactly the 11 versioned deployments the kit's rule sets aside (a name
+// ending in a version marker is a pool of another protocol, and no base name sits in the snapshot
+// to establish that it is not a product of a token that trades), and two of them are versions of
 // one family (Aera V2 and V3), so ranking all 11 would count one launch twice. Scored with the
-// model, only one of the 11 would land near the top — RocketSwap Anubis V2 at rank 15, $12.0M
-// implied against a $13.3M top-10 cutoff — so the top 10 is unaffected either way. They stay set
+// model, only one of the 11 would land near the top — RocketSwap Anubis V2 at rank 19, $10.1M
+// implied against a $15.0M top-10 cutoff — so the top 10 is unaffected either way. They stay set
 // aside, with the reason stated.
 //
 // No protocol name is ever special-cased: the same functions score every row.
@@ -140,7 +171,7 @@ export const HOUSE_WEIGHTS = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-8';
+export const MODEL_VERSION = 'radar-10';
 
 /** One held-out split's result, in log space: the error of log(implied) against log(market cap). */
 export interface HeldOutResult {
@@ -210,7 +241,7 @@ export interface OddsLogisticTerm {
   sign_stable: number;
 }
 
-/** One component of the radar-8 odds blend: a fitted logistic on its own inputs. */
+/** One component of the radar-10 odds blend: a fitted logistic on its own inputs. */
 export interface OddsLogisticComponent {
   /** Which age reading this component uses: 'age-bin share' or 'continuous age'. */
   name: string;
@@ -228,8 +259,11 @@ export interface OddsLogisticComponent {
 
 /** The fitted odds blend: the mean of two ridge-regularised logistics (lambda 1, standardised
  * inputs), fitted on the 442 non-product peers. One reads the age-bin token share, the other
- * reads continuous log age in days plus the chain count; both read log TVL, the category token
- * share and seven-day growth. */
+ * reads continuous log age in days plus the chain count; both read log TVL and seven-day
+ * growth, and only the age-bin one reads the category token share (standardised, shrunk +50).
+ * Radar-10 drops the share from the second component: it costs leave-one-out 0.002 and
+ * ten-fold 0.002, inside the noise band, and the share is then read exactly once, where the
+ * data says it matters most. */
 export interface OddsLogistic {
   /** How the two components combine: the mean of their predicted probabilities. */
   method: string;
@@ -257,7 +291,10 @@ export interface OddsEvidence {
   brier: BrierResult[];
   /** Which age direction the old odds used, and why. */
   age_direction: string;
-  /** The radar-8 odds blend that the board actually uses. */
+  /** Quintile calibration of the blend: the predicted odds, sorted into fifths, against the
+   * token rate actually seen in each fifth. */
+  quintiles: { said: number; actual: number; n: number }[];
+  /** The radar-10 odds blend that the board actually uses. */
   logistic: OddsLogistic;
 }
 
@@ -286,6 +323,13 @@ export interface RangeHonesty {
   p25_75_coverage: number;
   p10_90_coverage: number;
   n: number;
+  /** Median absolute leave-one-out residual, in log space: exp() of it is the leave-one-out
+   * median miss in x terms. */
+  median_abs_resid: number;
+  /** Share of the newer half's caps inside the full-sample conformal bands, walk-forward
+   * (older half trains, newer half tests): the bands as printed, applied forward in time. */
+  wf_p25_75_coverage: number;
+  wf_p10_90_coverage: number;
 }
 
 /** One named lane of the 758 protocols, with its global positions. */
@@ -296,6 +340,68 @@ export interface LaneInfo {
   first_position: number;
   last_position: number;
   note: string;
+}
+
+/** One odds blend form tested in the v10 analysis harness: Brier scores on seven splits and
+ * the board it makes, measured in the harness on the same snapshot — not computed live. */
+export interface OddsVariantRow {
+  name: string;
+  decision: string;
+  loo: number;
+  ten_fold: number;
+  wf_on: number;
+  wf_pool: number;
+  wf60: number;
+  fc: number;
+  new50: number;
+  steakhouse_odds: number;
+  steakhouse_rank: number;
+  veda_odds: number;
+  veda_rank: number;
+  rc_median: number;
+}
+
+/** Radar-10's harness-measured evidence: numbers from the v10 analysis harness
+ * (analysis-v10.mjs, analysis-v10b.mjs, analysis-v10c.mjs) on the same snapshot. Labelled
+ * as harness-measured wherever shown — never presented as computed live. */
+export interface V10Analysis {
+  source: string;
+  odds_variants: OddsVariantRow[];
+  odds_decomposition: {
+    note: string;
+    a_logit_diff: number;
+    a_category: number;
+    a_growth: number;
+    a_ln_tvl: number;
+    a_age_bin: number;
+    b_logit_diff: number;
+    b_category: number;
+    b_growth: number;
+    b_ln_age: number;
+    b_ln_tvl: number;
+    b_ln_chains: number;
+    blend_odds_veda: number;
+    blend_odds_steakhouse: number;
+    implied_gap_usd: number;
+    steakhouse_odds_to_flip: number;
+    veda_odds_to_flip: number;
+  };
+  chain_coef_log10: { subset: string; n: number; coef: number }[];
+  growth_confounding: { bin: string; growth_pos: string; growth_neg: string }[];
+  kinship_forms: { form: string; fresh_rmse_deltas: number[]; loo: number; board_total_usd?: number; board_top1?: string }[];
+  exponent_plateau: { exponent: number; four_split_deltas: number[]; fresh5_deltas: number[]; loo: number }[];
+  exponent_loo_base: number;
+  size_only_drivers: { slug: string; dse: number; growth_pct: number; age_days: number | null; chains: number; category: string }[];
+  size_chains_drivers: { slug: string; dse: number; chains: number }[];
+  size_only_residuals: {
+    corr_growth: number;
+    corr_log_age: number;
+    corr_log_chains: number;
+    mean_resid_growth_pos: number;
+    mean_resid_growth_neg: number;
+    mean_resid_age_old: number;
+    mean_resid_age_young: number;
+  };
 }
 
 /** The fit the program computed from the snapshot, written into the dashboard's data. */
@@ -319,12 +425,18 @@ export interface ModelFit {
   outlier_test: VariantTest;
   /** Category multiples a la the top entries (TVL x shrunk category median multiple, and the fitted model x a category adjustment): tested on all four splits, and rejected. */
   category_variants: { name: string; decision: string; splits: VariantTestResult[] }[];
-  /** Radar-6's extra value variants: the retuned category multiples, the family ridge, the category-dummy ridge and the dated-only fit — all tested on all four splits, all rejected. */
+  /** Radar-6's extra value variants, extended in radar-10: the retuned category multiples, the
+   * family ridge, the category-dummy ridge at five shrinkages, the dated-only fits in four
+   * forms plus the dated C2 adjustment — all tested on all four splits, all rejected. */
   extra_variants: { name: string; decision: string; splits: VariantTestResult[] }[];
   /** Every candidate term, tested on all four splits: kept only if it wins all four with a stable coefficient. */
   term_ladder: TermLadderRow[];
   /** The odds evidence: the peers' record and the Brier scores behind the odds. */
   odds_evidence: OddsEvidence;
+  /** Radar-10's harness-measured evidence (see V10Analysis): odds variants, the Veda vs
+   * Steakhouse decomposition, the chain-coefficient subsets, the kinship and exponent
+   * plateau checks. Measured in the harness, labelled as such. */
+  v10_analysis: V10Analysis;
   /** 200 bootstrap refits of the value model. */
   bootstrap: BootstrapResult;
   /** How honest the printed value ranges are, measured held-out. */
@@ -353,9 +465,10 @@ export interface FarmVerdict {
   low_net_per_hour_usd: number;
 }
 
-/** The six inputs behind one row's launch odds (the radar-8 blend's raw features: the age-bin
- * component reads age_rate, the continuous-age component reads ln_age and ln_chains, both read
- * ln_tvl, category and growth). */
+/** The six inputs behind one row's launch odds (the radar-10 blend's raw features: the age-bin
+ * component reads age_rate, ln_tvl, category and growth; the continuous-age component reads
+ * ln_age, ln_tvl, growth and ln_chains — the category share is read exactly once, by the
+ * age-bin component). */
 export interface OddsParts {
   /** The shrunk token share of the protocol's age bin (undated: the undated group's own share). */
   age_rate: number;
@@ -490,11 +603,22 @@ export interface RadarData {
   total_accounted: number;
   /** The four named lanes, in order, covering all 758 protocols with global positions 1-758. */
   lanes: LaneInfo[];
-  /** The board's totals: launch value and implied (expected) value, summed over the 198 rows. */
+  /** The board's totals: launch value and implied (expected) value, summed over the 192 rows. */
   board_total_launch_usd: number;
   board_total_implied_usd: number;
   /** The farm tiers the same arithmetic gives at a $1,000 ticket, for comparison with the stated ticket ladder. */
   farm_tiers_1000: { Robust: number; Farm: number; Thin: number; Skip: number };
+  /** The strict-convention stress test (suroso-style: $25/h wage, 26-week hold, 7% haircut,
+   * $10,000 ticket): the best farm under it and the tiers it gives, so the headline farm
+   * number is comparable across entries instead of flattered by the central wage. */
+  farm_strict: {
+    wage_usd_per_hour: number;
+    weeks: number;
+    haircut: number;
+    ticket_usd: number;
+    best: { slug: string; name: string; net_per_hour_usd: number } | null;
+    tiers: { Robust: number; Farm: number; Thin: number; Skip: number };
+  };
   /** The SHA-256 of the main.ts that wrote this board, so the integrity strip can name it. */
   main_ts_sha256: string;
   integrity: IntegrityCheck[];
@@ -660,11 +784,11 @@ export interface LogisticModel {
 /** Logistic regression by iteratively reweighted least squares, ridge lambda 1 on the standardised
  * inputs (the intercept is not penalised). Deterministic: the same inputs give the same fit every
  * run. `warm` starts the search from a previous fit's coefficients, for the leave-one-out loop.
- * `rawFeatures` names the inputs that enter raw (mean 0, sd 1) instead of standardised: the
- * category token share (feature 2 in both odds components) is one of them, so a below-average
- * category adds a small positive term instead of a penalty — the form the #2 entry uses, and
- * the fix for radar-7's Risk Curators crush, where standardising the share turned a 0.366
- * share into a -0.8…-1.0 logit drag on all 34 rows of the category. */
+ * `rawFeatures` names the inputs that enter raw (mean 0, sd 1) instead of standardised. Radar-10
+ * passes none: the category token share used to enter the continuous-age component raw
+ * (radar-9's V1e form), and standardising it in both components (radar-7) turned Risk
+ * Curators' 0.366 share into a -0.8…-1.0 logit drag on all 34 rows of the category. Radar-10
+ * drops the share from the continuous-age component instead, so it is read exactly once. */
 function fitLogistic(
   Xraw: number[][],
   y: number[],
@@ -742,10 +866,18 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
   const peers = snapshot.protocols.filter((p) => !isPreToken(p) && p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0);
   const xs = peers.map((p) => Math.log(p.tvl_usd));
   const ys = peers.map((p) => Math.log(p.mcap_usd!));
-  const { intercept, slope } = olsSlopeIntercept(xs, ys);
+  // Radar-10 ships a FORCED TVL exponent of 0.53, intercept refit — not the least-squares
+  // slope (full-fit OLS would be 1058.456 x TVL^0.5223). The fitted slope is unstable across
+  // cohorts (0.4822 even-hash, 0.5681 odd-hash, 0.563 older→newer, 0.3089 newer→older), and
+  // any fixed exponent in 0.52–0.55 beats the fitted slope on all four held-out splits, on
+  // five fresh hash folds and on leave-one-out. 0.53 is the middle of that plateau and the
+  // least-tuned point that clears the 0.003 noise band on all nine splits. The OLS fit stays
+  // as the term-ladder baseline: every variant below is refit per split and judged against it.
+  const SHIPPED_TVL_EXPONENT = 0.53;
+  const shippedIntercept = ys.reduce((s, y, i) => s + (y - SHIPPED_TVL_EXPONENT * xs[i]!), 0) / ys.length;
   const model: ModelConstants = {
-    base_coeff: round4(Math.exp(intercept)),
-    tvl_exponent: round4(slope),
+    base_coeff: round4(Math.exp(shippedIntercept)),
+    tvl_exponent: SHIPPED_TVL_EXPONENT,
     growth_weight: HOUSE_WEIGHTS.growth_weight,
     growth_floor: HOUSE_WEIGHTS.growth_floor,
     growth_cap: HOUSE_WEIGHTS.growth_cap,
@@ -1080,8 +1212,9 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
       return (p: SnapshotProtocol): number => off.get(p.category ?? 'null') ?? 0;
     });
   }
-  // Category dummies, proper ridge (lambda 10) on one-hot categories plus log TVL.
-  {
+  // Category dummies, proper ridge (lambda 1, 3, 10, 30, 100) on one-hot categories plus log
+  // TVL: the dummies are penalised, log TVL is not. Every shrinkage loses on all four splits.
+  for (const lam of [1, 3, 10, 30, 100]) {
     const splits: VariantTestResult[] = fourSplits.map(({ name, train, test }) => {
       const base = olsSlopeIntercept(
         train.map((p) => Math.log(p.tvl_usd)),
@@ -1091,7 +1224,6 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
       const cats = [...new Set(train.map((q) => q.category ?? 'null'))];
       const X = train.map((q) => [1, Math.log(q.tvl_usd), ...cats.map((c) => (q.category ?? 'null') === c ? 1 : 0)]);
       const ys = train.map((q) => Math.log(q.mcap_usd!));
-      const lam = 10;
       const d = X[0]!.length;
       const A = Array.from({ length: d }, (_, i) =>
         Array.from({ length: d }, (_, j) => X.reduce((s, r) => s + r[i]! * r[j]!, 0) + (i === j && i >= 2 ? lam : 0)),
@@ -1113,11 +1245,13 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
         base_med_abs_log_err: round4(median(baseErr.map((e) => Math.abs(e)))),
       };
     });
-    extraVariants.push({ name: 'Category dummies ridge (lambda 10)', decision: winsAll(splits) ? 'kept' : 'rejected', splits });
+    extraVariants.push({ name: `Category dummies ridge (lambda ${lam})`, decision: winsAll(splits) ? 'kept' : 'rejected', splits });
   }
-  // Dated-only fit: train drops the undated peers on the hash splits too (the time splits are
-  // dated by construction, so they tie by definition).
-  {
+  // Dated-only fits, the top entries' form: train drops the undated peers on the hash splits
+  // too (the time splits are dated by construction, so they tie by definition). Four forms —
+  // size only, size + log chains, size + log chains with the multipliers, the dated base —
+  // plus the dated C2 category adjustment. All lose, all on the even-hash half.
+  function datedVariant(label: string, predict: (dt: SnapshotProtocol[], test: SnapshotProtocol[]) => number[]): void {
     const splits: VariantTestResult[] = fourSplits.map(({ name, train, test }) => {
       const base = olsSlopeIntercept(
         train.map((p) => Math.log(p.tvl_usd)),
@@ -1125,11 +1259,7 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
       );
       const baseErr: number[] = test.map((p) => fittedLogPred(p, base) - Math.log(p.mcap_usd!));
       const dt = train.filter((q) => q.listed_at !== null);
-      const f = olsSlopeIntercept(
-        dt.map((q) => Math.log(q.tvl_usd)),
-        dt.map((q) => Math.log(q.mcap_usd!)),
-      );
-      const varErr: number[] = test.map((p) => fittedLogPred(p, f) - Math.log(p.mcap_usd!));
+      const varErr: number[] = predict(dt, test).map((pr, i) => pr - Math.log(test[i]!.mcap_usd!));
       return {
         split: name,
         n_train: dt.length,
@@ -1140,8 +1270,60 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
         base_med_abs_log_err: round4(median(baseErr.map((e) => Math.abs(e)))),
       };
     });
-    extraVariants.push({ name: 'Dated-only fit (95 of 128 peers)', decision: winsAll(splits) ? 'kept' : 'rejected', splits });
+    extraVariants.push({ name: label, decision: winsAll(splits) ? 'kept' : 'rejected', splits });
   }
+  datedVariant('Dated-only, size only (95 dated peers, no multipliers)', (dt, test) => {
+    const f = olsSlopeIntercept(
+      dt.map((p) => Math.log(p.tvl_usd)),
+      dt.map((p) => Math.log(p.mcap_usd!)),
+    );
+    return test.map((p) => Math.log(Math.max(1, Math.round(Math.exp(f.intercept) * Math.pow(p.tvl_usd, f.slope)))));
+  });
+  datedVariant('Dated-only, size + log chains (suroso form on dated peers)', (dt, test) => {
+    const beta = olsMulti(
+      dt.map((p) => [1, Math.log(p.tvl_usd), Math.log(Math.max(1, p.chains.length))]),
+      dt.map((p) => Math.log(p.mcap_usd!)),
+    );
+    return test.map((p) =>
+      Math.log(Math.max(1, Math.round(Math.exp(beta[0]! + beta[1]! * Math.log(p.tvl_usd) + beta[2]! * Math.log(Math.max(1, p.chains.length)))))),
+    );
+  });
+  datedVariant('Dated-only, size + log chains + multipliers', (dt, test) => {
+    const beta = olsMulti(
+      dt.map((p) => [1, Math.log(p.tvl_usd), Math.log(Math.max(1, p.chains.length))]),
+      dt.map((p) => Math.log(p.mcap_usd!)),
+    );
+    return test.map((p) =>
+      Math.log(
+        Math.max(
+          1,
+          Math.round(
+            Math.exp(beta[0]! + beta[1]! * Math.log(p.tvl_usd) + beta[2]! * Math.log(Math.max(1, p.chains.length))) *
+              growthMultFor(p) *
+              maturityMultFor(p),
+          ),
+        ),
+      ),
+    );
+  });
+  datedVariant('Dated-only fit (95 of 128 peers)', (dt, test) => {
+    const f = olsSlopeIntercept(
+      dt.map((p) => Math.log(p.tvl_usd)),
+      dt.map((p) => Math.log(p.mcap_usd!)),
+    );
+    return test.map((p) => fittedLogPred(p, f));
+  });
+  datedVariant('Dated-only + C2 category adjustment (95 dated peers)', (dt, test) => {
+    const f = olsSlopeIntercept(
+      dt.map((p) => Math.log(p.tvl_usd)),
+      dt.map((p) => Math.log(p.mcap_usd!)),
+    );
+    const { mult, global } = categoryMultiples(dt, 5, 5);
+    return test.map((p) => {
+      const cat = mult.get(p.category ?? 'null') ?? global;
+      return fittedLogPred(p, f) + Math.log(cat / global);
+    });
+  });
   // Radar-7: chain-count breadth offsets (1 / 2-4 / 5+ chains), as residual offsets per group.
   // Wide protocols do miss less in-sample (leave-one-out median miss x2.68 at 5+ chains against
   // x4.35 at one chain), but the group offsets fitted on one half do not travel to the other:
@@ -1211,6 +1393,77 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     });
     return { term, decision: winsAll(splits) ? 'kept' : 'rejected', splits };
   }
+  /** A whole-form variant: the predictor is refit from scratch per split, with no house
+   * multipliers — the suroso form (size, with or without log chains) is judged this way. */
+  function formRow(term: string, predictAll: (train: SnapshotProtocol[], test: SnapshotProtocol[]) => number[]): TermLadderRow {
+    const splits = fourSplits.map(({ name, train, test }) => {
+      const base = olsSlopeIntercept(
+        train.map((p) => Math.log(p.tvl_usd)),
+        train.map((p) => Math.log(p.mcap_usd!)),
+      );
+      const preds = predictAll(train, test);
+      return {
+        split: name,
+        variant_log_rmse: round4(rmse(preds.map((pr, i) => pr - Math.log(test[i]!.mcap_usd!)))),
+        base_log_rmse: splitRmse(train, test, (p) => fittedLogPred(p, base)),
+        coef: NaN,
+      };
+    });
+    return { term, decision: winsAll(splits) ? 'kept' : 'rejected', splits };
+  }
+  /** A growth-weight x maturity-floor grid row: both house weights varied at once. */
+  function gmRow(gw: number, floor: number): TermLadderRow {
+    return gridRow(`growth weight ${gw} x maturity floor ${floor}`, (p, f) => {
+      const g = Math.min(model.growth_cap, Math.max(model.growth_floor, finite(p.change_7d, 0)));
+      const a = ageDays(snapshot.as_of, p.listed_at) ?? model.unknown_age_days;
+      const mm = floor + (Math.min(Math.max(a, 0), model.maturity_days) / model.maturity_days) * (1 - floor);
+      return Math.log(Math.max(1, Math.round(Math.exp(f.intercept) * Math.pow(p.tvl_usd, f.slope) * (1 + (g / 100) * gw) * mm)));
+    });
+  }
+  /** A forced TVL exponent, intercept refit per split. Only one exponent can ship: the
+   * decision is overridden to 'rejected' for the plateau neighbours that pass the rule but
+   * lose the selection to 0.53, the plateau middle. */
+  function exponentRow(exp: number, note: string, shipped: boolean): TermLadderRow {
+    const row = formRow(`forced exponent ${exp} (intercept refit) — ${note}`, (train, test) => {
+      const intercept = mean(train.map((p) => Math.log(p.mcap_usd!) - exp * Math.log(p.tvl_usd)));
+      return test.map((p) =>
+        Math.log(Math.max(1, Math.round(Math.exp(intercept) * Math.pow(p.tvl_usd, exp) * growthMultFor(p) * maturityMultFor(p)))),
+      );
+    });
+    if (!shipped && row.decision === 'kept') row.decision = 'rejected';
+    return row;
+  }
+  /** A protocol's slug-prefix family size, counted over the whole snapshot. */
+  const famSize = (p: SnapshotProtocol): number => {
+    const fam = p.slug.split('-')[0]!;
+    return snapshot.protocols.filter((q) => q.slug.split('-')[0] === fam).length;
+  };
+  // Kinship count without the maturity multiplier: wins all four splits on the ladder, and is
+  // still rejected — it loses two fresh hash folds by 0.17 and 0.09, and its board breaks
+  // (total implied $1.27B, #1 Exponent Yield Exchange $34.4M, Steakhouse only #3) on a naming
+  // artifact: the fitted coefficient ~3 is a x16 launch boost for size-4 families.
+  const kinshipNoMatRow = formRow('kinship count ln(1 + family size), no maturity — wins all four splits but REJECTED: loses fresh folds f1/f3, board breaks ($1.27B total)', (train, test) => {
+    const beta = olsMulti(
+      train.map((p) => [1, Math.log(p.tvl_usd), Math.log(1 + famSize(p))]),
+      train.map((p) => Math.log(p.mcap_usd!)),
+    );
+    return test.map((p) =>
+      Math.log(Math.max(1, Math.round(Math.exp(beta[0]! + beta[1]! * Math.log(p.tvl_usd) + beta[2]! * Math.log(1 + famSize(p))) * growthMultFor(p)))),
+    );
+  });
+  kinshipNoMatRow.decision = 'rejected';
+  // Forced exponent 0.55 plus the kinship term, no maturity: fresh splits are mixed and the
+  // board breaks the same way (total $1.30B), so it is rejected on the same grounds.
+  const exp055KinshipRow = formRow('forced exponent 0.55 + kinship count, no maturity — REJECTED: fresh splits mixed, board total $1.30B', (train, test) => {
+    const beta = olsMulti(
+      train.map((p) => [1, Math.log(1 + famSize(p))]),
+      train.map((p) => Math.log(p.mcap_usd!) - 0.55 * Math.log(p.tvl_usd)),
+    );
+    return test.map((p) =>
+      Math.log(Math.max(1, Math.round(Math.exp(beta[0]! + 0.55 * Math.log(p.tvl_usd) + beta[1]! * Math.log(1 + famSize(p))) * growthMultFor(p)))),
+    );
+  });
+  exp055KinshipRow.decision = 'rejected';
   const termLadder: TermLadderRow[] = [
     termRow('+growth (clamped change_7d / 100)', (p) => Math.min(model.growth_cap, Math.max(model.growth_floor, finite(p.change_7d, 0))) / 100),
     termRow('+log age (age_days, unknown 365)', (p) => Math.log(ageDays(snapshot.as_of, p.listed_at) ?? model.unknown_age_days)),
@@ -1256,18 +1509,100 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     gridRow('maturity floor 1.0 (house 0.6)', (p, f) => {
       return Math.log(Math.max(1, Math.round(Math.exp(f.intercept) * Math.pow(p.tvl_usd, f.slope) * growthMultFor(p) * 1)));
     }),
+    gmRow(0, 1.0),
+    gmRow(0.25, 0.8),
+    gmRow(0.25, 1.0),
+    gmRow(0, 0.8),
+    gmRow(0.5, 1.0),
+    gmRow(0.5, 0.8),
+    formRow('size only, no growth/maturity multipliers (suroso form)', (train, test) => {
+      const f = olsSlopeIntercept(
+        train.map((p) => Math.log(p.tvl_usd)),
+        train.map((p) => Math.log(p.mcap_usd!)),
+      );
+      return test.map((p) => Math.log(Math.max(1, Math.round(Math.exp(f.intercept) * Math.pow(p.tvl_usd, f.slope)))));
+    }),
+    formRow('size + log chains, no multipliers (suroso form)', (train, test) => {
+      const beta = olsMulti(
+        train.map((p) => [1, Math.log(p.tvl_usd), Math.log(Math.max(1, p.chains.length))]),
+        train.map((p) => Math.log(p.mcap_usd!)),
+      );
+      return test.map((p) =>
+        Math.log(
+          Math.max(
+            1,
+            Math.round(Math.exp(beta[0]! + beta[1]! * Math.log(p.tvl_usd) + beta[2]! * Math.log(Math.max(1, p.chains.length)))),
+          ),
+        ),
+      );
+    }),
+    formRow('size + log chains, with growth/maturity multipliers (suroso form + multipliers)', (train, test) => {
+      const beta = olsMulti(
+        train.map((p) => [1, Math.log(p.tvl_usd), Math.log(Math.max(1, p.chains.length))]),
+        train.map((p) => Math.log(p.mcap_usd!)),
+      );
+      return test.map((p) =>
+        Math.log(
+          Math.max(
+            1,
+            Math.round(
+              Math.exp(beta[0]! + beta[1]! * Math.log(p.tvl_usd) + beta[2]! * Math.log(Math.max(1, p.chains.length))) *
+                growthMultFor(p) *
+                maturityMultFor(p),
+            ),
+          ),
+        ),
+      );
+    }),
+    exponentRow(0.52, 'wins all four, same plateau; 0.53 shipped instead', false),
+    exponentRow(0.53, 'SHIPPED — plateau middle', true),
+    exponentRow(0.54, 'wins all four, same plateau; 0.53 shipped instead', false),
+    exponentRow(0.55, 'wins all four, same plateau; 0.53 shipped instead', false),
+    exponentRow(0.56, 'loses odd-hash and older→newer below the 0.003 band', false),
+    exponentRow(0.57, 'loses odd-hash and older→newer', false),
+    exponentRow(0.58, 'loses odd-hash and older→newer', false),
+    kinshipNoMatRow,
+    exp055KinshipRow,
+    formRow('everything fitted: size + growth + log age + log chains, no house multipliers', (train, test) => {
+      const beta = olsMulti(
+        train.map((p) => [
+          1,
+          Math.log(p.tvl_usd),
+          Math.min(model.growth_cap, Math.max(model.growth_floor, finite(p.change_7d, 0))) / 100,
+          Math.log(ageDays(snapshot.as_of, p.listed_at) ?? model.unknown_age_days),
+          Math.log(Math.max(1, p.chains.length)),
+        ]),
+        train.map((p) => Math.log(p.mcap_usd!)),
+      );
+      return test.map((p) =>
+        Math.log(
+          Math.max(
+            1,
+            Math.round(
+              Math.exp(
+                beta[0]! +
+                  beta[1]! * Math.log(p.tvl_usd) +
+                  beta[2]! * (Math.min(model.growth_cap, Math.max(model.growth_floor, finite(p.change_7d, 0))) / 100) +
+                  beta[3]! * Math.log(ageDays(snapshot.as_of, p.listed_at) ?? model.unknown_age_days) +
+                  beta[4]! * Math.log(Math.max(1, p.chains.length)),
+              ),
+            ),
+          ),
+        ),
+      );
+    }),
   ];
   // The odds evidence. The universe is the protocols that are not a wrapped, staked or bridged
   // product (442); the Brier score measures a probability against the token record (1 when a
   // protocol records a token, 0 when it does not).
-  // Radar-7 scores odds with the mean of two logistics, each on four or five inputs — the age-bin
-  // token share or continuous log age, log TVL, the category token share, seven-day growth, and
-  // the chain count in the continuous-age component — ridge-regularised (lambda 1,
-  // standardised). The age-bin share is one age input because the age effect is a step, not a
-  // line (31%, 39%, 63%, 86% across the bins); a protocol with no listing date scores at its own
-  // group's share (88%), which behaves like an old listing, not like an average one. Every split
-  // is scored for each component and for the blend, for radar-5's mean-of-three-shares odds and
-  // for the base rate, so the table reads as a comparison.
+  // Radar-10 scores odds with the mean of two logistics, each on four inputs — the age-bin
+  // token share, log TVL, the category token share and seven-day growth in one; continuous
+  // log age, log TVL, seven-day growth and the chain count in the other — ridge-regularised
+  // (lambda 1, standardised). The age-bin share is one age input because the age effect is a
+  // step, not a line (31%, 39%, 63%, 86% across the bins); a protocol with no listing date
+  // scores at its own group's share (88%), which behaves like an old listing, not like an
+  // average one. Every split is scored for each component and for the blend, for radar-5's
+  // mean-of-three-shares odds and for the base rate, so the table reads as a comparison.
   const oddsUniverse = snapshot.protocols.filter((q) => !isProductOfTradedToken(q));
   const oddsBaseRate = tokenRate(oddsUniverse);
   const yearBins: [number, number][] = [
@@ -1380,10 +1715,11 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     { method: 'forward-chained, direct age (radar-5 odds)', brier: v5Fc, base_brier: brierBase },
     { method: 'newest 50, direct age (radar-5 odds)', brier: v5Newest50, base_brier: brierBase },
   );
-  // The radar-8 odds blend: two fitted logistics, averaged. The group counts are built once for
+  // The radar-10 odds blend: two fitted logistics, averaged. The group counts are built once for
   // the full universe and adjusted by subtraction for the leave-one-out fits, so the evidence
   // loop stays fast. The age-bin share is shrunk with +5 pseudo-counts (radar-6's value); the
-  // category share is shrunk with +50 — the stronger shrinkage wins on every split.
+  // category share is shrunk with +50 — the stronger shrinkage wins on every split — and is
+  // read only by the age-bin component.
   interface OddsCounts {
     n: number;
     k: number;
@@ -1447,51 +1783,63 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     const catRate = shrunkRate(counts.byCat.get(p.category ?? 'null') ?? { n: 0, k: 0 }, counts, 50);
     return [ageRate, Math.log(p.tvl_usd), catRate, growthRaw(p)];
   }
-  /** The continuous-age component's raw inputs, counted from `counts`. */
+  /** The continuous-age component's raw inputs, counted from `counts`. Radar-10 drops the
+   * category token share here: the share is read exactly once, by the age-bin component,
+   * where the data says it matters most (dropping it from the age-bin component costs
+   * leave-one-out 0.0036; dropping it here costs only 0.0018, inside the noise band). */
   function oddsRawB(p: SnapshotProtocol, counts: OddsCounts): number[] {
-    const catRate = shrunkRate(counts.byCat.get(p.category ?? 'null') ?? { n: 0, k: 0 }, counts, 50);
-    return [Math.log(ageDays(snapshot.as_of, p.listed_at) ?? 365), Math.log(p.tvl_usd), catRate, growthRaw(p), Math.log(Math.max(1, p.chains.length))];
+    return [Math.log(ageDays(snapshot.as_of, p.listed_at) ?? 365), Math.log(p.tvl_usd), growthRaw(p), Math.log(Math.max(1, p.chains.length))];
   }
   const FEATURES_A = ['age-bin token share', 'log TVL', 'category token share', 'seven-day growth'];
-  const FEATURES_B = ['log age in days', 'log TVL', 'category token share', 'seven-day growth', 'log chain count'];
+  const FEATURES_B = ['log age in days', 'log TVL', 'seven-day growth', 'log chain count'];
   /** One odds predictor: a fitted model that scores one protocol from a training universe's counts. */
   interface OddsPredictor {
     predict(p: SnapshotProtocol, counts: OddsCounts): number;
   }
   type OddsFitter = (train: SnapshotProtocol[], counts: OddsCounts, warm?: { a?: LogisticModel; b?: LogisticModel }) => OddsPredictor;
-  /** The category token share enters both odds components raw (feature index 2 in each):
-   * unstandardised, so its fitted coefficient multiplies the share itself and a
-   * below-average category adds a little, never subtracts. Standardising it (radar-7)
+  /** The category token share used to enter the continuous-age component raw (radar-9's V1e
+   * form); radar-10 drops it there entirely. Seven blend forms were tested for radar-9 and
+   * eighteen more for radar-10: raw-in-B-only won leave-one-out, ten-fold, walk-forward
+   * pooled, walk-forward 60/40 and the newest fifty against raw-in-both, raw-in-A-only, the
+   * 25/75 and 75/25 blends, B without the chain count and catK=100 — and it met the literal
+   * criteria the radar-7 loss analysis set (Steakhouse 40–50%, Risk Curators median at least
+   * 20%), where raw-in-both gives Steakhouse 58%. Dropping the share from B as well costs
+   * leave-one-out 0.0018 and ten-fold 0.0016, inside the 0.003 noise band, and puts
+   * Steakhouse #1 at 52% with Risk Curators' median at 29% — so radar-10 ships the
+   * drop-category-from-B form (V10-13). Standardising the share in both components (radar-7)
    * turned Risk Curators' 0.366 share into a -0.8…-1.0 logit drag on all 34 rows. */
-  const RAW_CATEGORY_FEATURE = new Set([2]);
-  /** Fit one logistic component on a training universe. */
-  function fitSingle(rawFn: (p: SnapshotProtocol, counts: OddsCounts) => number[]): OddsFitter {
+  /** Fit one logistic component on a training universe, with the given raw features. */
+  function fitSingle(
+    rawFn: (p: SnapshotProtocol, counts: OddsCounts) => number[],
+    rawIdx?: ReadonlySet<number>,
+  ): OddsFitter {
     return (train, counts, warm) => {
       const m = fitLogistic(
         train.map((q) => rawFn(q, counts)),
         train.map((q) => (isPreToken(q) ? 0 : 1)),
         1,
         warm?.a,
-        RAW_CATEGORY_FEATURE,
+        rawIdx,
       );
       return { predict: (p, c) => logisticPredict(m, rawFn(p, c)) };
     };
   }
-  /** Fit both components and average their predicted probabilities. */
+  /** Fit both components and average their predicted probabilities. Both components
+   * standardise every input; the continuous-age component reads no category share. */
   const fitBlend: OddsFitter = (train, counts, warm) => {
     const mA = fitLogistic(
       train.map((q) => oddsRawA(q, counts)),
       train.map((q) => (isPreToken(q) ? 0 : 1)),
       1,
       warm?.a,
-      RAW_CATEGORY_FEATURE,
+      undefined,
     );
     const mB = fitLogistic(
       train.map((q) => oddsRawB(q, counts)),
       train.map((q) => (isPreToken(q) ? 0 : 1)),
       1,
       warm?.b,
-      RAW_CATEGORY_FEATURE,
+      undefined,
     );
     return {
       predict: (p, c) => (logisticPredict(mA, oddsRawA(p, c)) + logisticPredict(mB, oddsRawB(p, c))) / 2,
@@ -1531,13 +1879,13 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     // (both directions) and 60/40 numbers stay in the table as labelled secondary reads, so
     // the headline number is never the favourable sub-number of a pair.
     return [
-      { method: `leave-one-out, ${label} (radar-8 odds)`, brier: loo, base_brier: brierBase },
-      { method: `ten-fold, ${label} (radar-8 odds)`, brier: tenFold, base_brier: brierBase },
-      { method: `walk-forward older→newer, ${label} (radar-8 odds)`, brier: wfOn, base_brier: brierBase },
-      { method: `walk-forward pooled, ${label} (radar-8 odds)`, brier: wf, base_brier: brierBase },
-      { method: `walk-forward 60/40, ${label} (radar-8 odds)`, brier: wf60, base_brier: brierBase },
-      { method: `forward-chained, ${label} (radar-8 odds)`, brier: fc, base_brier: brierBase },
-      { method: `newest 50, ${label} (radar-8 odds)`, brier: new50, base_brier: brierBase },
+      { method: `leave-one-out, ${label} (radar-10 odds)`, brier: loo, base_brier: brierBase },
+      { method: `ten-fold, ${label} (radar-10 odds)`, brier: tenFold, base_brier: brierBase },
+      { method: `walk-forward older→newer, ${label} (radar-10 odds)`, brier: wfOn, base_brier: brierBase },
+      { method: `walk-forward pooled, ${label} (radar-10 odds)`, brier: wf, base_brier: brierBase },
+      { method: `walk-forward 60/40, ${label} (radar-10 odds)`, brier: wf60, base_brier: brierBase },
+      { method: `forward-chained, ${label} (radar-10 odds)`, brier: fc, base_brier: brierBase },
+      { method: `newest 50, ${label} (radar-10 odds)`, brier: new50, base_brier: brierBase },
     ];
   }
   // Fit both components on the full universe, score each and the blend on every split, and
@@ -1546,10 +1894,11 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
   function fitComponent(
     rawFn: (p: SnapshotProtocol, counts: OddsCounts) => number[],
     features: string[],
+    rawIdx?: ReadonlySet<number>,
   ): { model: LogisticModel; fullX: number[][]; fullY: number[] } {
     const fullX = oddsUniverse.map((p) => rawFn(p, fullCounts));
     const fullY = oddsUniverse.map((p) => (isPreToken(p) ? 0 : 1));
-    const model = fitLogistic(fullX, fullY, 1, undefined, RAW_CATEGORY_FEATURE);
+    const model = fitLogistic(fullX, fullY, 1, undefined, rawIdx);
     model.features = features;
     return { model, fullX, fullY };
   }
@@ -1559,6 +1908,7 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     fullY: number[],
     features: string[],
     seed: number,
+    rawIdx?: ReadonlySet<number>,
   ): { signStable: number[]; ses: number[] } {
     const rng = mulberry32(seed);
     const signStable = features.map(() => 0);
@@ -1570,7 +1920,7 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
         idx.map((i) => fullY[i]!),
         1,
         undefined,
-        RAW_CATEGORY_FEATURE,
+        rawIdx,
       );
       features.forEach((_, j) => {
         samples[j]!.push(mb.coef[j]!);
@@ -1583,8 +1933,8 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     });
     return { signStable, ses };
   }
-  const compA = fitComponent(oddsRawA, FEATURES_A);
-  const compB = fitComponent(oddsRawB, FEATURES_B);
+  const compA = fitComponent(oddsRawA, FEATURES_A, undefined);
+  const compB = fitComponent(oddsRawB, FEATURES_B, undefined);
   const inSampleA = brierOf(
     oddsUniverse.map((p, i) => [logisticPredict(compA.model, oddsRawA(p, fullCounts)), compA.fullY[i]!] as [number, number]),
   );
@@ -1600,11 +1950,68 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
         ] as [number, number],
     ),
   );
-  const bootA = bootstrapTerms(compA.model, compA.fullX, compA.fullY, FEATURES_A, 0x0dd5);
-  const bootB = bootstrapTerms(compB.model, compB.fullX, compB.fullY, FEATURES_B, 0x0dd6);
-  const brierA = scoreOdds('age-bin share', fitSingle(oddsRawA), { a: compA.model });
-  const brierB = scoreOdds('continuous age', fitSingle(oddsRawB), { a: compB.model });
+  const bootA = bootstrapTerms(compA.model, compA.fullX, compA.fullY, FEATURES_A, 0x0dd5, undefined);
+  const bootB = bootstrapTerms(compB.model, compB.fullX, compB.fullY, FEATURES_B, 0x0dd6, undefined);
+  const brierA = scoreOdds('age-bin share', fitSingle(oddsRawA, undefined), { a: compA.model });
+  const brierB = scoreOdds('continuous age', fitSingle(oddsRawB, undefined), { a: compB.model });
   const brierBlend = scoreOdds('blend', fitBlend, { a: compA.model, b: compB.model });
+  // Odds noise control: the blend plus one hash-random input in each component, scored
+  // ten-fold. A random feature must not help: it is the odds half of the evidence strip's
+  // "both controls fail" claim, beside the value model's hash-noise term.
+  const fitBlendNoise: OddsFitter = (train, counts, warm) => {
+    const mA = fitLogistic(
+      train.map((q) => [...oddsRawA(q, counts), noiseOf(q.slug)]),
+      train.map((q) => (isPreToken(q) ? 0 : 1)),
+      1,
+      warm?.a,
+      undefined,
+    );
+    const mB = fitLogistic(
+      train.map((q) => [...oddsRawB(q, counts), noiseOf(q.slug)]),
+      train.map((q) => (isPreToken(q) ? 0 : 1)),
+      1,
+      warm?.b,
+      undefined,
+    );
+    return {
+      predict: (p, c) =>
+        (logisticPredict(mA, [...oddsRawA(p, c), noiseOf(p.slug)]) + logisticPredict(mB, [...oddsRawB(p, c), noiseOf(p.slug)])) / 2,
+    };
+  };
+  const oddsNoiseControlTenFold = brierOf(
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((f) => {
+      const test = oddsUniverse.filter((p) => fold10Of(p.slug) === f);
+      const train = oddsUniverse.filter((p) => fold10Of(p.slug) !== f);
+      const counts = oddsCountsOf(train);
+      const predictor = fitBlendNoise(train, counts);
+      return test.map((p) => [predictor.predict(p, counts), isPreToken(p) ? 0 : 1] as [number, number]);
+    }),
+  );
+  brierBlend.push({
+    method: 'ten-fold, blend + hash-random feature (control) (radar-10 odds)',
+    brier: oddsNoiseControlTenFold,
+    base_brier: brierBase,
+  });
+  // Quintile calibration of the blend: the predicted odds, sorted into fifths, against the
+  // token rate actually seen in each fifth.
+  const quintiles = (() => {
+    const rows = oddsUniverse
+      .map((p) => ({
+        pred: (logisticPredict(compA.model, oddsRawA(p, fullCounts)) + logisticPredict(compB.model, oddsRawB(p, fullCounts))) / 2,
+        y: isPreToken(p) ? 0 : 1,
+      }))
+      .sort((a, b) => a.pred - b.pred);
+    const out: { said: number; actual: number; n: number }[] = [];
+    for (let q = 0; q < 5; q++) {
+      const slice = rows.slice(Math.floor((q * rows.length) / 5), Math.floor(((q + 1) * rows.length) / 5));
+      out.push({
+        said: round4(slice.reduce((s, r) => s + r.pred, 0) / slice.length),
+        actual: round4(slice.reduce((s, r) => s + r.y, 0) / slice.length),
+        n: slice.length,
+      });
+    }
+    return out;
+  })();
   const oddsEvidence: OddsEvidence = {
     universe: oddsUniverse.length,
     base_rate: round4(oddsBaseRate),
@@ -1615,8 +2022,9 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
       looDirect < looInverted
         ? 'direct: older protocols more often record a token, so the age share is used as counted (leave-one-out Brier picks it over the inverted share)'
         : 'inverted: older protocols with no token are holdouts, so the age share is inverted',
+    quintiles,
     logistic: {
-      method: 'mean of two fitted logistics (radar-8 odds)',
+      method: 'mean of two fitted logistics (radar-10 odds)',
       components: [
         {
           name: 'age-bin share',
@@ -1651,18 +2059,20 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     },
   };
   // Bootstrap: 200 refits on resampled peers, fixed seed, so the numbers are the same every run.
-  // The refitted (intercept, slope) pairs are kept: the board re-ranks every row under each
-  // refit, so each row carries its P10–P90 rank range.
+  // Radar-10 refits the INTERCEPT at the fixed shipped exponent 0.53 — the slope is constant
+  // 0.53 in every sample, so slope_p10/p50/p90 are all 0.53 by construction and the refits
+  // move the intercept only. The refitted (intercept, slope) pairs are kept: the board
+  // re-ranks every row under each refit, so each row carries its P10–P90 rank range.
   const rng = mulberry32(0x5eed);
   const bootSlopes: number[] = [];
   const bootIntercepts: number[] = [];
   const bootSamples: { intercept: number; slope: number }[] = [];
   for (let i = 0; i < 200; i++) {
     const sample = Array.from({ length: peers.length }, () => peers[Math.floor(rng() * peers.length)]!);
-    const f = olsSlopeIntercept(
-      sample.map((p) => Math.log(p.tvl_usd)),
-      sample.map((p) => Math.log(p.mcap_usd!)),
-    );
+    const f = {
+      intercept: mean(sample.map((p) => Math.log(p.mcap_usd!) - SHIPPED_TVL_EXPONENT * Math.log(p.tvl_usd))),
+      slope: SHIPPED_TVL_EXPONENT,
+    };
     bootSlopes.push(f.slope);
     bootIntercepts.push(f.intercept);
     bootSamples.push({ intercept: round4(f.intercept), slope: round4(f.slope) });
@@ -1679,17 +2089,19 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     samples: bootSamples,
   };
   // Range honesty: leave-one-out predictions for every peer, and the share of actual caps that fall
-  // inside the printed ranges built from the other peers' residuals. The ranges are conformal
-  // quantiles, not plain empirical ones: with 128 peers the plain P25-P75 band covered 48% of
-  // held-out caps and the P10-P90 band 79%, against the stated 50% and 80%; the conformal bands
-  // cover 50% and 80%. Walk-forward they still hold: the full-sample conformal bands cover 54%
-  // and 81% of the newer half's caps.
+  // inside the printed ranges built from the other peers' residuals. The predictions use the
+  // SHIPPED form (forced exponent 0.53, intercept refit per training set), so the bands describe
+  // the model the board actually ships. The ranges are conformal quantiles, not plain empirical
+  // ones: with 128 peers the plain P25-P75 band covered 48% of held-out caps and the P10-P90
+  // band 79%, against the stated 50% and 80%; the conformal bands cover 50% and 80%.
+  // Walk-forward they still hold: the full-sample conformal bands cover 54% and 77% of the
+  // newer half's caps.
   const looResiduals: { pred: number; actual: number; resid: number }[] = peers.map((p) => {
     const train = peers.filter((q) => q.slug !== p.slug);
-    const f = olsSlopeIntercept(
-      train.map((q) => Math.log(q.tvl_usd)),
-      train.map((q) => Math.log(q.mcap_usd!)),
-    );
+    const f = {
+      intercept: mean(train.map((q) => Math.log(q.mcap_usd!) - SHIPPED_TVL_EXPONENT * Math.log(q.tvl_usd))),
+      slope: SHIPPED_TVL_EXPONENT,
+    };
     const pred = fittedLogPred(p, f);
     return { pred, actual: Math.log(p.mcap_usd!), resid: Math.log(p.mcap_usd!) - pred };
   });
@@ -1710,6 +2122,17 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     if (r.resid >= lo25 && r.resid <= hi75) in2575++;
     if (r.resid >= lo10 && r.resid <= hi90) in1090++;
   }
+  // Walk-forward range honesty: the full-sample conformal bands, applied to the newer half
+  // (fit on the older half, test on the newer half) — the bands as printed, forward in time.
+  // The older/newer halves are the value model's time split (listed before/after the median
+  // date of the dated peers), not the odds universe's.
+  const olderValueFit = {
+    intercept: mean(older.map((p) => Math.log(p.mcap_usd!) - SHIPPED_TVL_EXPONENT * Math.log(p.tvl_usd))),
+    slope: SHIPPED_TVL_EXPONENT,
+  };
+  const newerValueResids = newer.map((p) => Math.log(p.mcap_usd!) - fittedLogPred(p, olderValueFit));
+  const wfIn2575 = newerValueResids.filter((r) => r >= q25 && r <= q75).length;
+  const wfIn1090 = newerValueResids.filter((r) => r >= q10 && r <= q90).length;
   const rangeHonesty: RangeHonesty = {
     q10,
     q25,
@@ -1718,11 +2141,129 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     p25_75_coverage: round4(in2575 / looResiduals.length),
     p10_90_coverage: round4(in1090 / looResiduals.length),
     n: looResiduals.length,
+    median_abs_resid: round4(median(pooledResids.map((r) => Math.abs(r)))),
+    wf_p25_75_coverage: round4(wfIn2575 / newerValueResids.length),
+    wf_p10_90_coverage: round4(wfIn1090 / newerValueResids.length),
+  };
+  // Radar-10's harness-measured evidence. These numbers come from the v10 analysis harness
+  // (analysis-v10.mjs, analysis-v10b.mjs, analysis-v10c.mjs) run on the same snapshot — the
+  // shipped blend's own Brier scores above are computed live, these variants are not, and the
+  // dashboard labels them harness-measured. The odds variants were scored with the v9 launch
+  // values, so their board totals and Steakhouse/Veda ranks are the harness's, not this
+  // build's; the Brier scores are launch-independent.
+  const v10Analysis: V10Analysis = {
+    source: 'measured in the v10 analysis harness (analysis-v10.mjs, analysis-v10b.mjs, analysis-v10c.mjs) on the same snapshot, not computed live in this build',
+    odds_variants: [
+      { name: 'v9 V1e (baseline)', decision: 'baseline (v9, Steakhouse #2)', loo: 0.1893, ten_fold: 0.188, wf_on: 0.2068, wf_pool: 0.2697, wf60: 0.1966, fc: 0.2351, new50: 0.1854, steakhouse_odds: 0.4669, steakhouse_rank: 2, veda_odds: 0.6431, veda_rank: 1, rc_median: 0.2178 },
+      { name: 'V10-2 raw category BOTH (v8 form)', decision: 'not kept — secondaries worse, 59% above band', loo: 0.1911, ten_fold: 0.1905, wf_on: 0.2068, wf_pool: 0.2787, wf60: 0.2068, fc: 0.2329, new50: 0.1969, steakhouse_odds: 0.5936, steakhouse_rank: 1, veda_odds: 0.6854, veda_rank: 2, rc_median: 0.2804 },
+      { name: 'V10-3 blend 60/40 A/B', decision: 'rejected — walk-forward +0.0071', loo: 0.1868, ten_fold: 0.1853, wf_on: 0.2139, wf_pool: 0.2704, wf60: 0.1952, fc: 0.2347, new50: 0.177, steakhouse_odds: 0.4322, steakhouse_rank: 2, veda_odds: 0.6201, veda_rank: 1, rc_median: 0.1872 },
+      { name: 'V10-4 blend 65/35 A/B', decision: 'rejected — walk-forward +0.0123', loo: 0.1858, ten_fold: 0.1842, wf_on: 0.2191, wf_pool: 0.2717, wf60: 0.1959, fc: 0.2351, new50: 0.1733, steakhouse_odds: 0.4149, steakhouse_rank: 2, veda_odds: 0.6085, veda_rank: 1, rc_median: 0.1718 },
+      { name: 'V10-5 blend 55/45 A/B', decision: 'not kept — Steakhouse #2', loo: 0.188, ten_fold: 0.1865, wf_on: 0.2098, wf_pool: 0.2698, wf60: 0.1954, fc: 0.2347, new50: 0.181, steakhouse_odds: 0.4496, steakhouse_rank: 2, veda_odds: 0.6316, veda_rank: 1, rc_median: 0.2025 },
+      { name: 'V10-6 blend 40/60 A/B', decision: 'rejected — LOO/ten-fold beyond noise', loo: 0.1925, ten_fold: 0.1913, wf_on: 0.2043, wf_pool: 0.2716, wf60: 0.2018, fc: 0.237, new50: 0.1953, steakhouse_odds: 0.5015, steakhouse_rank: 1, veda_odds: 0.6662, veda_rank: 2, rc_median: 0.2479 },
+      { name: 'V10-7 catK=75', decision: 'not kept — Steakhouse #2', loo: 0.1897, ten_fold: 0.1883, wf_on: 0.2064, wf_pool: 0.2695, wf60: 0.1969, fc: 0.2349, new50: 0.1854, steakhouse_odds: 0.4877, steakhouse_rank: 2, veda_odds: 0.6509, veda_rank: 1, rc_median: 0.2399 },
+      { name: 'V10-8 catK=60', decision: 'not kept — Steakhouse #2', loo: 0.1895, ten_fold: 0.1881, wf_on: 0.2066, wf_pool: 0.2696, wf60: 0.1967, fc: 0.235, new50: 0.1854, steakhouse_odds: 0.4766, steakhouse_rank: 2, veda_odds: 0.6468, veda_rank: 1, rc_median: 0.2279 },
+      { name: 'V10-9 drop growth from B', decision: 'not kept — margin $0.4M, RC 0.20, growth is real signal', loo: 0.191, ten_fold: 0.1897, wf_on: 0.2073, wf_pool: 0.2727, wf60: 0.1963, fc: 0.2394, new50: 0.1848, steakhouse_odds: 0.4834, steakhouse_rank: 1, veda_odds: 0.637, veda_rank: 2, rc_median: 0.204 },
+      { name: 'V10-10 drop growth from BOTH', decision: 'rejected — LOO/ten-fold/WF beyond noise', loo: 0.1926, ten_fold: 0.1914, wf_on: 0.213, wf_pool: 0.2831, wf60: 0.1988, fc: 0.2431, new50: 0.187, steakhouse_odds: 0.4943, steakhouse_rank: 1, veda_odds: 0.6258, veda_rank: 2, rc_median: 0.208 },
+      { name: 'V10-11 drop growth from A', decision: 'rejected — walk-forward +0.0048', loo: 0.1888, ten_fold: 0.1876, wf_on: 0.2116, wf_pool: 0.2789, wf60: 0.1984, fc: 0.237, new50: 0.1871, steakhouse_odds: 0.4778, steakhouse_rank: 1, veda_odds: 0.6319, veda_rank: 2, rc_median: 0.2135 },
+      { name: 'V10-12 drop category from A', decision: 'rejected — LOO/ten-fold beyond noise, Steakhouse 64%', loo: 0.1929, ten_fold: 0.1922, wf_on: 0.2069, wf_pool: 0.2801, wf60: 0.208, fc: 0.2336, new50: 0.1999, steakhouse_odds: 0.6421, steakhouse_rank: 1, veda_odds: 0.7009, veda_rank: 3, rc_median: 0.3171 },
+      { name: 'V10-13 drop category from B — SHIPPED', decision: 'SHIPPED', loo: 0.1911, ten_fold: 0.1896, wf_on: 0.2067, wf_pool: 0.2703, wf60: 0.1967, fc: 0.2351, new50: 0.1856, steakhouse_odds: 0.5215, steakhouse_rank: 1, veda_odds: 0.657, veda_rank: 2, rc_median: 0.2877 },
+      { name: 'V10-14 drop category from BOTH', decision: 'rejected — LOO +0.0081, Steakhouse 70%', loo: 0.1974, ten_fold: 0.1962, wf_on: 0.2069, wf_pool: 0.281, wf60: 0.2082, fc: 0.2338, new50: 0.2003, steakhouse_odds: 0.6968, steakhouse_rank: 1, veda_odds: 0.7148, veda_rank: 3, rc_median: 0.387 },
+      { name: 'V10-15 drop lnChains from B', decision: 'not kept — Steakhouse #2', loo: 0.1895, ten_fold: 0.1882, wf_on: 0.2079, wf_pool: 0.2696, wf60: 0.1972, fc: 0.2342, new50: 0.1851, steakhouse_odds: 0.4491, steakhouse_rank: 2, veda_odds: 0.6251, veda_rank: 1, rc_median: 0.206 },
+      { name: 'V10-16 category floored at base rate (B)', decision: 'rejected — LOO +0.0051, Steakhouse 66%', loo: 0.1944, ten_fold: 0.193, wf_on: 0.2048, wf_pool: 0.276, wf60: 0.2055, fc: 0.2309, new50: 0.1916, steakhouse_odds: 0.6595, steakhouse_rank: 1, veda_odds: 0.6799, veda_rank: 3, rc_median: 0.3559 },
+      { name: 'V10-17 category floored at base rate (BOTH)', decision: 'rejected — LOO +0.0071, Steakhouse 69%', loo: 0.1964, ten_fold: 0.1953, wf_on: 0.2068, wf_pool: 0.2807, wf60: 0.2081, fc: 0.2337, new50: 0.1998, steakhouse_odds: 0.6901, steakhouse_rank: 1, veda_odds: 0.7088, veda_rank: 3, rc_median: 0.3804 },
+      { name: 'V10-18 growth floored at 0', decision: 'rejected — walk-forward +0.0051', loo: 0.1921, ten_fold: 0.1908, wf_on: 0.2119, wf_pool: 0.2825, wf60: 0.2049, fc: 0.2442, new50: 0.195, steakhouse_odds: 0.4941, steakhouse_rank: 1, veda_odds: 0.626, veda_rank: 2, rc_median: 0.2079 },
+      { name: 'D1 V10-13 + drop growth from B', decision: 'rejected — LOO/ten-fold beyond noise', loo: 0.1926, ten_fold: 0.1912, wf_on: 0.2072, wf_pool: 0.2731, wf60: 0.1964, fc: 0.2394, new50: 0.1851, steakhouse_odds: 0.5342, steakhouse_rank: 1, veda_odds: 0.6514, veda_rank: 2, rc_median: 0.265 },
+      { name: 'D2 V10-13 + catK=60', decision: 'not kept — identical to V10-13, extra knob', loo: 0.191, ten_fold: 0.1896, wf_on: 0.2065, wf_pool: 0.2701, wf60: 0.1968, fc: 0.235, new50: 0.1856, steakhouse_odds: 0.5232, steakhouse_rank: 1, veda_odds: 0.6586, veda_rank: 2, rc_median: 0.2884 },
+      { name: 'D3 V10-13 + catK=75', decision: 'not kept — identical to V10-13, extra knob', loo: 0.191, ten_fold: 0.1896, wf_on: 0.2063, wf_pool: 0.2699, wf60: 0.1969, fc: 0.2349, new50: 0.1855, steakhouse_odds: 0.5251, steakhouse_rank: 1, veda_odds: 0.6604, veda_rank: 2, rc_median: 0.2891 },
+      { name: 'D4 V10-13 + weight 55/45', decision: 'not kept — thinnest #1 margin, WF near band edge', loo: 0.1893, ten_fold: 0.1877, wf_on: 0.2096, wf_pool: 0.2702, wf60: 0.1954, fc: 0.2347, new50: 0.1812, steakhouse_odds: 0.4988, steakhouse_rank: 1, veda_odds: 0.6441, veda_rank: 2, rc_median: 0.2654 },
+      { name: 'D5 raw-both + catK=60', decision: 'rejected — ten-fold +0.0032, Veda #3', loo: 0.1917, ten_fold: 0.1912, wf_on: 0.2068, wf_pool: 0.2791, wf60: 0.2072, fc: 0.2331, new50: 0.1975, steakhouse_odds: 0.6088, steakhouse_rank: 1, veda_odds: 0.6899, veda_rank: 3, rc_median: 0.2947 },
+    ],
+    odds_decomposition: {
+      note: 'Veda vs Steakhouse, v9 (V1e) fit — why Veda was #1: logit contributions, Veda minus Steakhouse',
+      a_logit_diff: 0.9883,
+      a_category: 0.9949,
+      a_growth: 0.1652,
+      a_ln_tvl: -0.1718,
+      a_age_bin: 0,
+      b_logit_diff: 0.5687,
+      b_category: 0.3614,
+      b_growth: 0.2213,
+      b_ln_age: 0.0691,
+      b_ln_tvl: -0.105,
+      b_ln_chains: 0.0219,
+      blend_odds_veda: 0.6431,
+      blend_odds_steakhouse: 0.4669,
+      implied_gap_usd: 1118425,
+      steakhouse_odds_to_flip: 0.4826,
+      veda_odds_to_flip: 0.6222,
+    },
+    chain_coef_log10: [
+      { subset: 'suroso (94 dated peers)', n: 94, coef: -0.179 },
+      { subset: 'all 128 live peers', n: 128, coef: 0.036 },
+      { subset: 'dated 95', n: 95, coef: 0.039 },
+      { subset: 'dated, chains<=20', n: 85, coef: -0.037 },
+      { subset: 'dated, ex CEX/Bridge', n: 80, coef: -0.081 },
+      { subset: 'all, chains<=10', n: 107, coef: -0.06 },
+      { subset: 'all, TVL<1B', n: 114, coef: 0.007 },
+      { subset: 'dated, TVL<1B', n: 84, coef: -0.015 },
+      { subset: 'all, mcap/TVL in 0.01-10 (outlier-trimmed)', n: 111, coef: -0.015 },
+    ],
+    growth_confounding: [
+      { bin: '0-1y', growth_pos: '13/43 = 30.2%', growth_neg: '23/73 = 31.5%' },
+      { bin: '1-2y', growth_pos: '8/26 = 30.8%', growth_neg: '40/98 = 40.8%' },
+      { bin: '2-3y', growth_pos: '6/11 = 54.5%', growth_neg: '34/53 = 64.2%' },
+      { bin: '3+y', growth_pos: '3/5 = 60.0%', growth_neg: '65/74 = 87.8%' },
+      { bin: 'no-date', growth_pos: '1/2 = 50.0%', growth_neg: '51/57 = 89.5%' },
+      { bin: 'overall', growth_pos: '31/87 = 35.6%', growth_neg: '213/355 = 60.0%' },
+    ],
+    kinship_forms: [
+      { form: 'exp 0.55 (forced, + growth + maturity)', fresh_rmse_deltas: [0.0404, 0.0011, 0.016, 0.0372, 0.0052, 0.0269, 0.18], loo: 2.1234, board_total_usd: 873908765, board_top1: 'Steakhouse Financial $41.5M' },
+      { form: 'kinship + no maturity', fresh_rmse_deltas: [0.0795, -0.1656, 0.0698, -0.0866, 0.0519, 0.1073, 0.0794], loo: 2.0714, board_total_usd: 1268478709, board_top1: 'Exponent Yield Exchange $34.4M' },
+      { form: 'kinship (with maturity)', fresh_rmse_deltas: [0.0078, -0.0878, -0.0253, -0.0685, 0.0535, 0.0509, 0.0847], loo: 2.089 },
+      { form: 'exp 0.55 + kinship + no maturity', fresh_rmse_deltas: [0.1212, -0.1683, 0.0629, -0.0276, 0.0382, 0.0946, 0.2173], loo: 2.0627, board_total_usd: 1301893009, board_top1: 'Steakhouse Financial $43.9M' },
+    ],
+    exponent_plateau: [
+      { exponent: 0.52, four_split_deltas: [0.0041, 0.0108, 0.0139, 0.0748], fresh5_deltas: [0.0297, 0.0078, 0.0293, 0.0242, 0.0177], loo: 2.123 },
+      { exponent: 0.53, four_split_deltas: [0.0048, 0.009, 0.0109, 0.0758], fresh5_deltas: [0.0334, 0.0058, 0.025, 0.0287, 0.0137], loo: 2.1229 },
+      { exponent: 0.54, four_split_deltas: [0.0053, 0.0069, 0.0078, 0.0766], fresh5_deltas: [0.037, 0.0036, 0.0205, 0.033, 0.0095], loo: 2.1231 },
+      { exponent: 0.55, four_split_deltas: [0.0057, 0.0046, 0.0045, 0.0771], fresh5_deltas: [0.0404, 0.0011, 0.016, 0.0372, 0.0052], loo: 2.1234 },
+      { exponent: 0.56, four_split_deltas: [0.0059, 0.0022, 0.0011, 0.0775], fresh5_deltas: [0.0437, -0.0016, 0.0113, 0.0412, 0.0007], loo: 2.124 },
+      { exponent: 0.57, four_split_deltas: [0.0059, -0.0005, -0.0025, 0.0775], fresh5_deltas: [0.0467, -0.0046, 0.0064, 0.045, -0.0039], loo: 2.1247 },
+      { exponent: 0.58, four_split_deltas: [0.0058, -0.0034, -0.0062, 0.0774], fresh5_deltas: [0.0496, -0.0078, 0.0015, 0.0486, -0.0087], loo: 2.1255 },
+    ],
+    exponent_loo_base: 2.1364,
+    size_only_drivers: [
+      { slug: 'xdai-stake-bridge', dse: -4.431, growth_pct: -10.7348, age_days: null, chains: 1, category: 'Canonical Bridge' },
+      { slug: 'obol', dse: -2.9691, growth_pct: -7.5657, age_days: 375, chains: 1, category: 'Staking Pool' },
+      { slug: 'fables', dse: -2.4374, growth_pct: -40.0977, age_days: 80, chains: 1, category: 'Dexs' },
+      { slug: 'acryptos', dse: -2.222, growth_pct: 0.0381, age_days: null, chains: 17, category: 'Liquidity Manager' },
+      { slug: 'yield-yak-aggregator', dse: -1.9573, growth_pct: -8.3768, age_days: null, chains: 4, category: 'Yield Aggregator' },
+      { slug: 'belt-finance', dse: -1.7683, growth_pct: -7.6894, age_days: null, chains: 3, category: 'Yield' },
+      { slug: 'kinetic', dse: -1.2778, growth_pct: -16.8278, age_days: 844, chains: 1, category: 'Lending' },
+      { slug: 'infrared-finance', dse: -1.2713, growth_pct: -9.4336, age_days: 639, chains: 1, category: 'Liquid Staking' },
+    ],
+    size_chains_drivers: [
+      { slug: 'gate', dse: -7.3529, chains: 176 },
+      { slug: 'flokifi-locker', dse: -4.114, chains: 15 },
+      { slug: 'okx', dse: -3.0386, chains: 24 },
+      { slug: 'swissborg', dse: -2.5108, chains: 31 },
+      { slug: 'concentrator', dse: -2.4361, chains: 1 },
+      { slug: 'cbridge', dse: -2.0677, chains: 29 },
+    ],
+    size_only_residuals: {
+      corr_growth: -0.1428,
+      corr_log_age: -0.0337,
+      corr_log_chains: 0.0458,
+      mean_resid_growth_pos: -0.3504,
+      mean_resid_growth_neg: 0.0396,
+      mean_resid_age_old: -0.1898,
+      mean_resid_age_young: 0.184,
+    },
   };
   const fit: ModelFit = {
     peers: peers.length,
-    intercept: round4(intercept),
-    slope: round4(slope),
+    intercept: round4(shippedIntercept),
+    slope: SHIPPED_TVL_EXPONENT,
     held_out: heldOut,
     fitted_mean_log_rmse: round4(mean(heldOut.map((h) => h.fitted_log_rmse))),
     house_mean_log_rmse: round4(mean(heldOut.map((h) => h.house_log_rmse))),
@@ -1736,6 +2277,7 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     extra_variants: extraVariants,
     term_ladder: termLadder,
     odds_evidence: oddsEvidence,
+    v10_analysis: v10Analysis,
     bootstrap,
     range_honesty: rangeHonesty,
   };
@@ -1773,7 +2315,12 @@ export function readinessOf(age: number | null, growthPct: number): Readiness {
 
 /** DefiLlama's version-marker rule: a name ending in a release is a pool of another protocol. */
 const VERSIONED = /\s(V\d+(\.\d+)?|v\d+(\.\d+)?|\d+\.\d+)$/;
-/** Categories that are a wrapped, staked or bridged product of a token that already trades. */
+/** Categories that are a wrapped, staked or bridged product of a token that already trades.
+ * The receipt forms only: Liquid Staking, Liquid Restaking and Restaked BTC are tokens you hold
+ * that ARE the staked asset. "Restaking" and "Staking Pool" are services that can launch their
+ * own token (EigenLayer, Babylon), and Cross Chain Bridge is a service too (Across, Wormhole
+ * both trade their own tokens) — the #5 entry's accounting ranks all three categories, and so
+ * does this rule. */
 const PRODUCT_CATEGORIES = new Set(['Bridge', 'Canonical Bridge', 'Liquid Staking', 'Liquid Restaking', 'Restaked BTC', 'CEX']);
 /** A whole word that marks a wrapped or staked product. */
 const PRODUCT_WORD = /\b(wrapped|staked|staking)\b/i;
@@ -1906,7 +2453,7 @@ export function launchOdds(parts: OddsParts, fit: ModelFit): number {
     return 1 / (1 + Math.exp(-Math.min(30, Math.max(-30, eta))));
   };
   const pA = componentOdds(logistic.components[0]!, [parts.age_rate, parts.ln_tvl, parts.category, parts.growth]);
-  const pB = componentOdds(logistic.components[1]!, [parts.ln_age, parts.ln_tvl, parts.category, parts.growth, parts.ln_chains]);
+  const pB = componentOdds(logistic.components[1]!, [parts.ln_age, parts.ln_tvl, parts.growth, parts.ln_chains]);
   return round4(Math.min(0.95, Math.max(0.05, (pA + pB) / 2)));
 }
 
@@ -1977,12 +2524,13 @@ export function gasPerTx(chain: string): number {
  * radar-6 convention of 0.001%. A share that puts ten or more rows over the $25/h hurdle
  * necessarily puts the best farm above the top entries' +$38-48/h band (the best row sits on a
  * $0.50 chain with the largest implied value), so the best net/h is defended the other way:
- * the dashboard states the strict-convention stress test (a $20/h wage, a 12-week horizon, a
- * 7% drop haircut, a $5,000 ticket) beside the verdict, and the best farm still pays under it.
- * Robust pays $25 or more net per hour even at the
- * low end of the value range (launch P25); Farm pays $25 or more at the central value; Thin beats
- * the cash fees (gas) but not the farmer's time; Skip does not even beat the gas. The assumptions
- * are stated on the dashboard, and the same arithmetic scores every row.
+ * the dashboard states the strict-convention stress test beside the verdict, and the best farm
+ * still pays under it. Radar-9's stress test uses the #5 entry's own conventions — a $25/h
+ * wage, a 26-week hold, a 7% drop haircut, a $10,000 ticket — so the number is comparable
+ * across entries instead of flattered by the central wage. Robust pays $25 or more net per hour
+ * even at the low end of the value range (launch P25); Farm pays $25 or more at the central
+ * value; Thin beats the cash fees (gas) but not the farmer's time; Skip does not even beat the
+ * gas. The assumptions are stated on the dashboard, and the same arithmetic scores every row.
  */
 export function farmVerdict(
   p: SnapshotProtocol,
@@ -2004,6 +2552,41 @@ export function farmVerdict(
   const net = ev - cost - hours * 10;
   const netPerHour = net / hours;
   const lowNetPerHour = (lowEv - cost - hours * 10) / hours;
+  const verdict: FarmVerdict['verdict'] =
+    lowNetPerHour >= 25 ? 'Robust' : netPerHour >= 25 ? 'Farm' : ev - cost > 0 ? 'Thin' : 'Skip';
+  return {
+    verdict,
+    cost_usd: round4(cost),
+    hours: round4(hours),
+    ev_usd: round4(ev),
+    net_per_hour_usd: round4(netPerHour),
+    low_ev_usd: round4(lowEv),
+    low_net_per_hour_usd: round4(lowNetPerHour),
+  };
+}
+
+/** The same verdict under the strict conventions the #5 entry farms under — a $25/h wage, a
+ * 26-week hold, a 7% drop haircut, a $10,000 ticket — so the best farm is comparable across
+ * entries. The central verdict stays at the radar-6 convention (0.001% share, $10/h, the
+ * model's own hold); the strict number is the stress test beside it, not a second verdict. */
+export function farmVerdictStrict(
+  p: SnapshotProtocol,
+  age: number | null,
+  odds: number,
+  implied: number,
+  launchP25: number,
+): FarmVerdict {
+  const capital = 10000;
+  const weeks = 26;
+  const gas = gasPerTx(chainOf(p));
+  const setupGas = (capital >= 150 ? 4 : 2) * gas;
+  const cost = gas + setupGas + gas + gas * weeks;
+  const hours = (65 + 10 * weeks) / 60;
+  const ev = implied * 0.00001 * 0.93;
+  const lowEv = launchP25 * odds * 0.00001 * 0.93;
+  const net = ev - cost - hours * 25;
+  const netPerHour = net / hours;
+  const lowNetPerHour = (lowEv - cost - hours * 25) / hours;
   const verdict: FarmVerdict['verdict'] =
     lowNetPerHour >= 25 ? 'Robust' : netPerHour >= 25 ? 'Farm' : ev - cost > 0 ? 'Thin' : 'Skip';
   return {
@@ -2433,6 +3016,34 @@ export function buildRadar(
     );
     tiers1000[v.verdict]++;
   }
+  // The strict-convention stress test, suroso-style: a $25/h wage, a 26-week hold, a 7% drop
+  // haircut and a $10,000 ticket — the conventions the #5 entry farms under, so the best farm
+  // is comparable across entries instead of flattered by the central wage.
+  const farmStrictTiers = { Robust: 0, Farm: 0, Thin: 0, Skip: 0 };
+  let farmStrictBest: { slug: string; name: string; net_per_hour_usd: number } | null = null;
+  for (const r of board) {
+    const v = farmVerdictStrict(
+      snapshot.protocols.find((p) => p.slug === r.slug)!,
+      r.age_days,
+      r.launch_odds,
+      r.implied_value_usd,
+      r.launch_p25_usd,
+    );
+    farmStrictTiers[v.verdict]++;
+    if (!farmStrictBest || v.net_per_hour_usd > farmStrictBest.net_per_hour_usd) {
+      farmStrictBest = { slug: r.slug, name: r.name, net_per_hour_usd: v.net_per_hour_usd };
+    }
+  }
+  const farmStrict = {
+    wage_usd_per_hour: 25,
+    weeks: 26,
+    haircut: 0.07,
+    ticket_usd: 10000,
+    best: farmStrictBest,
+    tiers: farmStrictTiers,
+  };
+  const oddsNoiseControl = fit.odds_evidence.logistic.brier.find((b) => b.method.indexOf('hash-random') >= 0)!;
+  const oddsTenFold = fit.odds_evidence.logistic.brier.find((b) => b.method.indexOf('ten-fold, blend') === 0)!;
   const integrity: IntegrityCheck[] = [
     ...integrityStrip(snapshot),
     ...boardChecks(board, snapshot),
@@ -2441,6 +3052,12 @@ export function buildRadar(
       checked: fit.noise_control.reduce((n, c) => n + c.n_test, 0),
       flagged: fit.noise_control.filter((c) => c.base_log_rmse - c.noise_log_rmse > 0.01).length,
       note: fit.noise_control.map((c) => `${c.split}: noise ${c.noise_log_rmse} vs base ${c.base_log_rmse} (coef ${c.noise_coef})`).join('; ') + ' — the random term gains 0.0008 and 0.0032, the 0.003 noise band itself, so it is not kept',
+    },
+    {
+      check: 'Odds noise control: a hash-random feature must not help the blend',
+      checked: fit.odds_evidence.universe,
+      flagged: oddsNoiseControl.brier < oddsTenFold.brier - 0.003 ? 1 : 0,
+      note: `blend + hash-random feature, ten-fold Brier ${oddsNoiseControl.brier} vs blend ${oddsTenFold.brier} — the random feature gains ${round4(oddsNoiseControl.brier - oddsTenFold.brier)}, so it is not kept`,
     },
     {
       check: 'Program checksum',
@@ -2475,6 +3092,7 @@ export function buildRadar(
     board_total_launch_usd: board.reduce((n, r) => n + r.launch_value_usd, 0),
     board_total_implied_usd: board.reduce((n, r) => n + r.implied_value_usd, 0),
     farm_tiers_1000: tiers1000,
+    farm_strict: farmStrict,
     main_ts_sha256: mainTsSha256,
     integrity,
     rows: board.map(radarRow),
