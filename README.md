@@ -32,10 +32,10 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   positions 615–758), each with its reason. The dashboard has a tab per lane.
 - **Implied value, fitted** — the program fits its own constants from the
   snapshot's 128 live-token peers with a market cap above zero:
-  `launch = round(1058.5 x tvl_usd^0.5223 x (1 + clamp(change_7d, -60, 120) / 100 x 0.5) x (0.6 + min(age_days, 1095) / 1095 x 0.4))`,
+  `launch = round(923.0 x tvl_usd^0.53 x (1 + clamp(change_7d, -60, 120) / 100 x 0.5) x (0.6 + min(age_days, 1095) / 1095 x 0.4))`,
   and `implied = round(launch x launch odds)`. A market cap grows slower than
-  TVL, so the fitted exponent is below 1. Board totals: launch $1,730,661,640,
-  implied $866,726,989. Tested held-out four ways: twice by hash split (split
+  TVL, so the fitted exponent is below 1. Board totals: launch $1,740,170,424,
+  implied $856,323,608. Tested held-out four ways: twice by hash split (split
   by MD5 of slug): fitted mean log-RMSE 2.1194 vs house 2.2793; fitted mean
   median |log error| 1.2636 vs house 1.6275. Median miss in x terms: x3.06
   older→newer and x3.58 newer→older (house x5.29 / x4.02); x3.49 leave-one-out
@@ -60,54 +60,90 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   Retuned for radar-7 and radar-8 and still rejected: chain-count breadth offsets
   (1 / 2–4 / 5+ chains) — wide protocols miss less in-sample (x2.68 at 5+
   chains vs x4.35 at one chain), but the offsets lose on all four splits.
+  Retuned for radar-9 and still rejected: the suroso form — size only and
+  size plus log chains with no growth or maturity multipliers — both win
+  three splits and lose the fourth (size-only loses even-hash by 0.0055; size
+  plus log chains loses newer→older by 0.1152). On the 128 live peers the
+  suroso form's chain coefficient is +0.036 in log10, the opposite sign of
+  suroso's −0.179 on its 94 dated peers, so the two fits disagree on the
+  chain term itself. Retuned for radar-10: the fitted slope itself is
+  unstable across cohorts (0.48 even-hash, 0.57 odd-hash, 0.56 older→newer,
+  0.31 newer→older), and any forced exponent in 0.52–0.55 beats the fitted
+  slope on all four splits, on five fresh hash folds and on leave-one-out —
+  so radar-10 ships a forced exponent of 0.53 with the intercept refit
+  (922.967 x TVL^0.53), the middle of the plateau; 0.56 and above lose
+  odd-hash and older→newer. Also tested for radar-10 and rejected: a
+  growth x maturity grid (best 0.25 x 0.8 wins 3 of 4, fourth +0.0016),
+  four dated-only fits and a dated C2 category adjustment, category dummies
+  at four shrinkages, everything fitted at once (size + growth + log age +
+  log chains, no house multipliers: loses even-hash by 0.0925 and
+  newer→older by 0.3112), and a kinship-count term without maturity — it
+  wins all four splits and is still rejected, because it loses two fresh
+  folds by 0.17 and 0.09 and its board breaks (total $1.27B, #1 a $34M row
+  no top-10 entry resembles) on a naming artifact.
   The near misses: a fitted growth term wins 3 of 4 splits, a kinship-count
   term wins 3 of 4, and a kinship token-share term wins all four on log-RMSE
   but by less than the 0.003 noise band on one split. None of them enters the
   model. No protocol name is special-cased. 200 bootstrap refits (fixed
-  seed): TVL exponent P10 0.4138, median 0.5159, P90 0.6351. The printed
+  seed): the TVL exponent is fixed at 0.53, so the refits move the intercept
+  only — P10 6.5895, median 6.835, P90 7.1102. The printed
   ranges are honest: of the 128 held-out caps, 50.0% fall inside the printed
   P25–P75 range (stated 50%) and 80.5% inside P10–P90 (stated 80%) — the bands
   are conformal quantiles of the leave-one-out residuals, where plain quantiles
-  gave 48.4% / 78.9%; walk-forward they cover 54% / 81% of the newer half's
+  gave 48.4% / 78.9%; walk-forward they cover 54% / 77% of the newer half's
   caps. Each row also carries its rank range (P10–P90 over the 200 refits),
   and the dashboard plots implied value against TVL with the fitted curve
   and the P25–P75 band.
 - **Launch odds** — the mean of two fitted logistics, both ridge-regularised
   (λ=1) on the snapshot's 442 protocols that are not a wrapped, staked or
-  bridged product. One reads the age-bin token share (+1.0336 ± 0.1344), log
-  TVL (+0.4158 ± 0.1127), the category token share (+2.4869 ± 0.3853) and
-  seven-day growth (−0.3752 ± 0.1915), intercept −1.0768. The other reads
-  continuous log age in days (+0.4578 ± 0.1202), log TVL (+0.2880 ± 0.0996),
-  the category token share (+3.3155 ± 0.4308), seven-day growth (−0.5581 ±
-  0.2048) and log chain count (+0.1256 ± 0.1028), intercept −1.6483. Standard
-  errors from 100 bootstrap refits; every term holds its sign in 100/100
-  refits (chain count 92/100). The category share is shrunk harder than in
-  radar-6 (+50 pseudo-counts, the age-bin share at +5) and enters raw, not
-  standardised: a below-average category adds a little, never subtracts.
-  Radar-7 standardised it, and the penalty demoted Risk Curators (Steakhouse
-  #1→#3, Sentora #2→#5, Gauntlet #4→#12); raw, Steakhouse is #1 at 59% odds
-  and the category's median odds are 28%. The age share is used as counted
-  (31% under a year, 39% at 1–2 years, 63% at 2–3 years, 86% past three).
-  Brier scores for the blend: 0.1911 leave-one-out, 0.1905 ten-fold, 0.2068
-  walk-forward older→newer, 0.2329 forward-chained, 0.1969 newest 50 —
-  against 0.2172 / 0.2163 / 0.3316 / 0.2625 / 0.2119 for radar-5's age odds
+  bridged product. One reads the age-bin token share (+0.9623 ± 0.1445), log
+  TVL (+0.4712 ± 0.1176), the category token share standardised (+0.6846 ±
+  0.1305) and seven-day growth (−0.4165 ± 0.2077), intercept 0.2807. The other
+  reads continuous log age in days (+0.5187 ± 0.1235), log TVL (+0.2786 ±
+  0.1047), seven-day growth (−0.5476 ± 0.2052) and log chain count (+0.0749 ±
+  0.1086), intercept 0.1848 — the category token share is no longer read
+  here. Standard errors from 100 bootstrap refits; every term holds its
+  sign in 100/100 refits except the chain count (76/100). The category share
+  is shrunk harder than in radar-6 (+50 pseudo-counts, the age-bin share at
+  +5) and is now read exactly once, by the age-bin component: raw in both
+  (radar-8) put Steakhouse #1 at 59% odds; raw-in-B-only (radar-9) put it #2
+  at 47%, inside the 40–50% band the top-10 consensus implies; dropping the
+  share from B as well (radar-10) puts it #1 at 52% and lifts Risk Curators'
+  median odds from 22% to 29% (harness convention). The age share is used as
+  counted (31% under a year, 39% at 1–2 years, 63% at 2–3 years, 86% past
+  three). Brier scores for the blend: 0.1911 leave-one-out, 0.1896 ten-fold,
+  0.2067 walk-forward older→newer, 0.2351 forward-chained, 0.1856 newest 50
+  — against 0.2172 / 0.2163 / 0.3316 / 0.2625 / 0.2119 for radar-5's age odds
   and 0.2473 for the base rate. Walk-forward has one definition here
-  (older→newer); the pooled 0.2787 and 60/40 0.2068 numbers are labelled
-  secondary reads in the table. Neither part alone travels forward: the
-  age-bin share scores 0.1840 / 0.1832 leave-one-out / ten-fold but 0.2785
-  walk-forward, the continuous-age one 0.2111 / 0.2111 but 0.2400
-  walk-forward; the blend wins walk-forward (0.2068) and holds the
-  cross-sectional splits (0.1911 / 0.1905, within the 0.003 noise band of
-  radar-7's 0.1895 / 0.1877). Tested and dropped: the chain count from the
-  age-bin component (sign-stable 81/100), a no-listing-date flag (its gain is
-  classifying 59 undated token-having protocols and it is untestable
-  walk-forward), a family share (wins inside one period, worse than the base
-  rate walk-forward), and a 2-year-horizon target (a token's issue date is not
-  in the snapshot, so it cannot be measured). Capping the undated age-bin
-  share at the base rate was tested for radar-8 and dropped: it costs
-  leave-one-out 0.191→0.198 and ten-fold 0.191→0.197, because the undated
-  group's 88% token rate is measured evidence, not an assumption. Odds run
-  5% to 84%, median 44%.
+  (older→newer); the pooled 0.2703 and 60/40 0.1966 numbers are labelled
+  secondary reads in the table. Quintile calibration: the blend says
+  25/43/57/70/81% and the record shows 17/39/55/78/87% — close in the
+  middle, under-confident at the top. Neither part alone travels forward:
+  the age-bin share scores 0.1828 / 0.1811 leave-one-out / ten-fold but
+  0.2879 walk-forward, the continuous-age one 0.2206 / 0.2198 but 0.2403
+  walk-forward; the blend wins walk-forward (0.2067) and holds the
+  cross-sectional splits (0.1911 / 0.1896, within the 0.003 noise band of
+  radar-9's 0.1893 / 0.1880). Tested and dropped for radar-10: raw-in-both
+  again (secondaries worse: walk-forward pooled +0.009, 60/40 +0.010, newest
+  50 +0.012), dropping growth from B (Steakhouse #1 by $0.4M, Risk Curators
+  0.20, and the negative growth coefficient is a real within-bin effect —
+  in every age bin, growth<=0 peers tokenise more often than growth>0
+  peers), the 55/45 blend (best leave-one-out 0.1893 but the thinnest #1
+  margin and walk-forward +0.0028), and catK 60/75 on the shipped form
+  (identical to it — an extra knob for zero gain). Rejected for radar-10:
+  dropping the category from A (leave-one-out +0.0036, Steakhouse 64%),
+  dropping it from both (+0.0081, Steakhouse 70%), the 60/40 and 65/35
+  blends (walk-forward +0.0071 / +0.0123), the 40/60 blend (leave-one-out
+  +0.0032), dropping growth from both (+0.0033) or from A (walk-forward
+  +0.0048), dropping the chain count from B (Steakhouse stays #2), flooring
+  the category at the base rate (leave-one-out +0.0051 / +0.0071) and
+  flooring growth at 0 (walk-forward +0.0051). A hash-random feature added
+  to the blend scores ten-fold 0.1895 against the blend's 0.1896 — it does
+  not help, so the odds noise control fails as required. Capping the undated
+  age-bin share at the base rate was tested for radar-8 and dropped: it
+  costs leave-one-out 0.191→0.198 and ten-fold 0.191→0.197, because the
+  undated group's 88% token rate is measured evidence, not an assumption.
+  Odds run 5% to 83%, median 42%.
 - **Farm verdict** — per row, costed, in four tiers: gas and hours from the
   plan, expected value = implied value x 0.001% for one farming wallet (the
   implied value already carries the launch odds), time at $10 an hour.
@@ -118,28 +154,37 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   chain: $8 on Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere — so the
   same plan costs a fraction on a cheap chain of what it costs on Ethereum.
   Robust pays $25+ net per hour even at the low end of the value range (5
-  rows), Farm pays $25+ at the central value (16), Thin beats the cash fees
-  only (82), Skip does not even beat the gas (95). At a $1,000 ticket the same
-  arithmetic gives 5 Robust, 11 Farm, 76 Thin, 106 Skip. The best farm is
-  Steakhouse at $207.69/h — high, because the #1 row combines the largest
-  implied value with a $0.50 chain; stress-tested at a $20/h wage, a 12-week
-  horizon, a 7% drop haircut and a $5,000 ticket, the best farm still pays
-  $104.59/h. A share that puts 21 rows over the $25/h hurdle necessarily puts
-  the best farm above the top entries' +$38–48/h band; the 0.001% wallet
-  share is an assumption, stated on the dashboard; the same arithmetic scores
-  every row.
+  rows), Farm pays $25+ at the central value (14), Thin beats the cash fees
+  only (83), Skip does not even beat the gas (96). At a $1,000 ticket the same
+  arithmetic gives 5 Robust, 12 Farm, 73 Thin, 108 Skip. The best farm is
+  Steakhouse at $186.92/h — high, because the #1 row combines the largest implied
+  value with cheap chains; the central verdict stays at the 0.001% wallet
+  share because radar-7 proved that cutting the share empties the top tier
+  and costs more than it saves. The honest check is the stress test, run at
+  a $25/h wage, a 26-week horizon, a 7% drop haircut and a $10,000 ticket —
+  the conventions the #5 entry farms under: the best farm still pays $38/h,
+  and 2 rows clear the hurdle (0 Robust, 2 Farm, 30 Thin, 166 Skip), just
+  below the top entries' +$38–48/h band. The 0.001% wallet share is an assumption,
+  stated on the dashboard; the same arithmetic scores every row.
 - **Readiness** — a badge per row (Surging, Seasoned, Rising, Young, Steady),
   derived from age and growth. A badge, never a rank factor.
 - **Farm plan** — eight concrete steps per protocol, derived from its category,
   chains, TVL and age, each with a cost and a time: a fresh wallet, a gas-price
   check on its chain, the main action, a second qualifying action, a weekly
   action, the hold, the claim check, and a staged withdrawal with a farm log.
-- **Integrity strip** — nineteen checks over the snapshot and the board before
+- **Evidence strip** — six held-out numbers on the board itself, not
+  in-sample: the value miss walk-forward / leave-one-out (×3.06 / ×3.49),
+  the odds Brier walk-forward / leave-one-out (0.207 / 0.191), the range
+  holds walk-forward (54% / 77%), both noise controls (both fail, as they
+  must), the strict farm ($38/h, 2 farmable), and the top-quintile
+  calibration (said 81%, actual 87%).
+- **Integrity strip** — twenty checks over the snapshot and the board before
   anything is scored (duplicate slugs/names, negative market caps, extreme
   moves, unpriced live tokens, missing dates, board ranks 1–198 in order,
   implied values never rising with rank, board total equals the sum of its
-  rows, the program's own checksum, the 758-protocol ledger, and a noise
-  control: a hash-random predictor must not help the fit), with what
+  rows, the program's own checksum, the 758-protocol ledger, and two noise
+  controls: a hash-random predictor must not help the fit, and a
+  hash-random feature must not help the odds blend), with what
   the board did with each flag.
 - **Filters** — four lane tabs, search by name, category, chain, minimum TVL,
   and sort by implied value, TVL, 7-day growth, age, launch odds or name.
@@ -152,7 +197,14 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   128 with a market cap recorded, 288 on record with no usable cap.
 - 144 pre-token protocols are in lane 4, each with its reason: a wrapped,
   staked or bridged product of a token that already trades is not a launch of
-  its own.
+  its own. Restaking, Staking Pool and Cross Chain Bridge stay ranked: they
+  are services that can launch their own token (EigenLayer EIGEN, Babylon
+  BABY, Across ACX, Wormhole W), and the #5 entry's own accounting ranks them
+  too — a concept-level rule was tested for radar-9 and rejected, because it
+  would double-count two watchlist protocols and move six rows the #5 entry
+  ranks. The #5 entry's five "kin of a token by name" set-asides could not
+  be recovered from its public images, so no kin rule ships; it is an open
+  item, not a guessed rule.
 - Versioned pools (aave-v3, aerodrome-slipstream) record a token that trades,
   so they are not pre-token launches.
 - The board stays at 198 rows, not 209: the 11 extra rows one rival board

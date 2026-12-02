@@ -131,7 +131,7 @@ if (!readFileSync(dossierPath).equals(Buffer.from(buildDossier(out, { text_max_b
 
 const verdicts = { Robust: 0, Farm: 0, Thin: 0, Skip: 0 };
 for (const r of board) verdicts[r.farm_verdict.verdict]++;
-const loo = fit.odds_evidence.logistic.brier.find((b) => b.method === 'leave-one-out, blend (radar-8 odds)')!;
+const loo = fit.odds_evidence.logistic.brier.find((b) => b.method === 'leave-one-out, blend (radar-10 odds)')!;
 const v5loo = fit.odds_evidence.brier.find((b) => b.method === 'leave-one-out, direct age')!;
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.above_floor_size} above the floor, ${radar.live_priced_size} priced comps, ${radar.live_unpriced_size} on record unpriced, ${radar.excluded_size} set aside with reasons)\n` +
