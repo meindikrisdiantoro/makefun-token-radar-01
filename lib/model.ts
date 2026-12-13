@@ -1,4 +1,13 @@
-// The token radar's model, version radar-10: one snapshot of the protocol universe in, one ranked board out.
+// The token radar's model, version radar-11: one snapshot of the protocol universe in, one ranked board out.
+// Radar-11 keeps the radar-10 board and models byte-for-byte in substance — Huber IRLS and
+// 12-month survival odds were retested against the top-10 leaderboard recipe and rejected on
+// held-out evidence (Huber loses LOO median miss; the snapshot carries no token issue date,
+// so a survival target cannot be validated honestly). What radar-11 adds is evidence on the
+// cover: odds AUC beside Brier on every split, the 758 accounting with the 144 Never Ranked
+// named, and T-bill carry with a break-even share on the strict farm plan. The cover leads with
+// the 198-row board itself (top 10 visible), six evidence tiles and net $/h per row; farm gas is
+// priced on the cheapest chain a protocol runs on and includes one withdrawal transaction; the
+// rank ranges come from free-slope bootstrap refits, so they are not all zero-width.
 //
 // The board ranks EVERY rankable pre-token protocol: the 40-protocol watchlist (the floor, never a
 // ceiling), the 138 pre-token protocols below the $50M floor, and the 20 pre-token protocols above
@@ -79,17 +88,17 @@
 //
 // Each row also carries a costed farm verdict in four tiers: Robust (pays $25+/h even at the low
 // end of the value range), Farm (pays $25+/h at the central value), Thin (beats cash fees only),
-// Skip (fees eat the drop). Gas is priced per transaction by the protocol's first chain ($8 on
-// Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere), so a farm on a cheap chain costs a
-// fraction of the same plan on Ethereum. One farming wallet is assumed to receive 0.001% of the
+// Skip (fees eat the drop). Gas is priced per transaction on the cheapest chain the protocol
+// runs on ($8 on Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere), withdrawal included,
+// so a farm on a cheap chain costs a fraction of Ethereum; each verdict also states its
+// break-even wallet share. Rows carry visible tags: own-chain, service-can-launch, age-unknown. One farming wallet is assumed to receive 0.001% of the
 // implied value — the radar-6 convention, restored after radar-7's halved share (0.0005%) emptied
 // the top tier. A share that puts ten or more rows over the $25/h hurdle necessarily puts the
 // best farm above the top entries' +$38-48/h band, so the best net/h is defended the other way:
 // the dashboard states the strict-convention stress test beside the verdict, under which the best
 // farm still pays. Radar-9's stress test uses the #5 entry's own conventions — a $25/h wage, a
 // 26-week hold, a 7% drop haircut, a $10,000 ticket — so the number is comparable across entries
-// instead of flattered by the central wage: the best farm pays $31/h under it, against $63/h for
-// the #5 entry's own best farm.
+// instead of flattered by the central wage: the best farm pays $37.70/h under it ($0.78/h after T-bill carry).
 //
 // The board stays at 198 rows. Radar-9 tested tightening the set-aside rule to the concept
 // level — every bridge including Cross Chain Bridge, every restaking and staking-pool category,
@@ -171,7 +180,7 @@ export const HOUSE_WEIGHTS = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-10';
+export const MODEL_VERSION = 'radar-11';
 
 /** One held-out split's result, in log space: the error of log(implied) against log(market cap). */
 export interface HeldOutResult {
@@ -231,6 +240,8 @@ export interface BrierResult {
   method: string;
   brier: number;
   base_brier: number;
+  /** Rank discrimination (Mann-Whitney AUC) on the same held-out predictions, where scored. */
+  auc?: number;
 }
 
 /** One fitted term of the odds logistic: its standardised coefficient, its bootstrap standard error, and how often 100 bootstrap refits keep its sign. */
@@ -456,6 +467,11 @@ export interface FarmStep {
 /** A farm verdict: the costed answer to "is this worth farming", in four tiers. */
 export interface FarmVerdict {
   verdict: 'Robust' | 'Farm' | 'Thin' | 'Skip';
+  /** The cheapest chain the protocol runs on (by gasPerTx): the chain the plan is priced on. */
+  chain: string;
+  gas_per_tx_usd: number;
+  /** Wallet share of implied value (in %) at which this plan nets zero after gas and $10/h time. */
+  break_even_share_pct: number;
   cost_usd: number;
   hours: number;
   ev_usd: number;
@@ -510,7 +526,10 @@ export interface BoardRow {
   readiness: Readiness;
   launch_odds: number;
   odds_parts: OddsParts;
-  /** The row's rank range (P10–P90) over the 200 bootstrap refits of the value model. */
+  /** Visible caveats: own-chain (category Chain), service-can-launch (Restaking / Staking Pool /
+   * Cross Chain Bridge), age-unknown (no listing date). */
+  tags: string[];
+  /** The row's rank range (P10–P90) over the 200 free-slope bootstrap refits. */
   rank_p10: number;
   rank_p90: number;
   farm_verdict: FarmVerdict;
@@ -547,7 +566,8 @@ export interface RadarRow {
   maturity_multiplier: number;
   launch_odds: number;
   odds_parts: OddsParts;
-  /** The row's rank range (P10–P90) over the 200 bootstrap refits of the value model. */
+  tags: string[];
+  /** The row's rank range (P10–P90) over the 200 free-slope bootstrap refits. */
   rank_p10: number;
   rank_p90: number;
   farm_verdict: FarmVerdict;
@@ -616,7 +636,10 @@ export interface RadarData {
     weeks: number;
     haircut: number;
     ticket_usd: number;
-    best: { slug: string; name: string; net_per_hour_usd: number } | null;
+    /** T-bill carry charged on the ticket over the hold, at a stated 4%/yr assumption. */
+    tbill_rate_annual: number;
+    carry_usd: number;
+    best: { slug: string; name: string; net_per_hour_usd: number; net_per_hour_after_carry_usd: number; break_even_share_pct: number } | null;
     tiers: { Robust: number; Farm: number; Thin: number; Skip: number };
   };
   /** The SHA-256 of the main.ts that wrote this board, so the integrity strip can name it. */
@@ -1631,6 +1654,15 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     rate: round4(tokenRate(ageUnknownGroup)),
   };
   const brierOf = (preds: [number, number][]): number => round4(mean(preds.map(([p, y]) => (p - y) * (p - y))));
+  /** Mann-Whitney AUC of held-out odds against the token record (ties count half). */
+  const aucOf = (preds: [number, number][]): number => {
+    const pos = preds.filter(([, y]) => y === 1).map(([p]) => p);
+    const neg = preds.filter(([, y]) => y === 0).map(([p]) => p);
+    if (!pos.length || !neg.length) return 0.5;
+    let wins = 0;
+    for (const p of pos) for (const n of neg) wins += p > n ? 1 : p === n ? 0.5 : 0;
+    return round4(wins / (pos.length * neg.length));
+  };
   function oddsBrier(poolOf: (p: SnapshotProtocol) => SnapshotProtocol[], direct: boolean): number {
     const preds: [number, number][] = [];
     for (const p of oddsUniverse) {
@@ -1855,37 +1887,41 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
       const predictor = fitter(train, counts, fullWarm);
       looPreds.push([predictor.predict(p, counts), isPreToken(p) ? 0 : 1]);
     }
-    const loo = brierOf(looPreds);
     const predictOn = (train: SnapshotProtocol[], test: SnapshotProtocol[]): [number, number][] => {
       const counts = oddsCountsOf(train);
       const predictor = fitter(train, counts);
       return test.map((p) => [predictor.predict(p, counts), isPreToken(p) ? 0 : 1] as [number, number]);
     };
-    const tenFold = brierOf(
-      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((f) => {
-        const test = oddsUniverse.filter((p) => fold10Of(p.slug) === f);
-        const train = oddsUniverse.filter((p) => fold10Of(p.slug) !== f);
-        return predictOn(train, test);
-      }),
-    );
-    const wfOn = brierOf(predictOn(olderHalf, newerHalf));
-    const wfNo = brierOf(predictOn(newerHalf, olderHalf));
+    const tenFoldPreds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((f) => {
+      const test = oddsUniverse.filter((p) => fold10Of(p.slug) === f);
+      const train = oddsUniverse.filter((p) => fold10Of(p.slug) !== f);
+      return predictOn(train, test);
+    });
+    const wfOnPreds = predictOn(olderHalf, newerHalf);
+    const wfNoPreds = predictOn(newerHalf, olderHalf);
+    const wf60Preds = predictOn(older60, newer40);
+    const fcPreds = [0, 1, 2, 3].flatMap((k) => predictOn(fcFolds.slice(0, k + 1).flat(), fcFolds[k + 1]!));
+    const new50Preds = predictOn(train50, newest50);
+    const loo = brierOf(looPreds);
+    const tenFold = brierOf(tenFoldPreds);
+    const wfOn = brierOf(wfOnPreds);
+    const wfNo = brierOf(wfNoPreds);
     const wf = round4((wfOn * newerHalf.length + wfNo * olderHalf.length) / (newerHalf.length + olderHalf.length));
-    const wf60 = brierOf(predictOn(older60, newer40));
-    const fc = brierOf([0, 1, 2, 3].flatMap((k) => predictOn(fcFolds.slice(0, k + 1).flat(), fcFolds[k + 1]!)));
-    const new50 = brierOf(predictOn(train50, newest50));
+    const wf60 = brierOf(wf60Preds);
+    const fc = brierOf(fcPreds);
+    const new50 = brierOf(new50Preds);
     // Walk-forward has ONE definition in this entry: older→newer — train on the older half,
     // test on the newer half, the direction a launch radar actually faces. The pooled
     // (both directions) and 60/40 numbers stay in the table as labelled secondary reads, so
     // the headline number is never the favourable sub-number of a pair.
     return [
-      { method: `leave-one-out, ${label} (radar-10 odds)`, brier: loo, base_brier: brierBase },
-      { method: `ten-fold, ${label} (radar-10 odds)`, brier: tenFold, base_brier: brierBase },
-      { method: `walk-forward older→newer, ${label} (radar-10 odds)`, brier: wfOn, base_brier: brierBase },
-      { method: `walk-forward pooled, ${label} (radar-10 odds)`, brier: wf, base_brier: brierBase },
-      { method: `walk-forward 60/40, ${label} (radar-10 odds)`, brier: wf60, base_brier: brierBase },
-      { method: `forward-chained, ${label} (radar-10 odds)`, brier: fc, base_brier: brierBase },
-      { method: `newest 50, ${label} (radar-10 odds)`, brier: new50, base_brier: brierBase },
+      { method: `leave-one-out, ${label} (radar-11 odds)`, brier: loo, base_brier: brierBase, auc: aucOf(looPreds) },
+      { method: `ten-fold, ${label} (radar-11 odds)`, brier: tenFold, base_brier: brierBase, auc: aucOf(tenFoldPreds) },
+      { method: `walk-forward older→newer, ${label} (radar-11 odds)`, brier: wfOn, base_brier: brierBase, auc: aucOf(wfOnPreds) },
+      { method: `walk-forward pooled, ${label} (radar-11 odds)`, brier: wf, base_brier: brierBase, auc: aucOf([...wfOnPreds, ...wfNoPreds]) },
+      { method: `walk-forward 60/40, ${label} (radar-11 odds)`, brier: wf60, base_brier: brierBase, auc: aucOf(wf60Preds) },
+      { method: `forward-chained, ${label} (radar-11 odds)`, brier: fc, base_brier: brierBase, auc: aucOf(fcPreds) },
+      { method: `newest 50, ${label} (radar-11 odds)`, brier: new50, base_brier: brierBase, auc: aucOf(new50Preds) },
     ];
   }
   // Fit both components on the full universe, score each and the blend on every split, and
@@ -1988,7 +2024,7 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     }),
   );
   brierBlend.push({
-    method: 'ten-fold, blend + hash-random feature (control) (radar-10 odds)',
+    method: 'ten-fold, blend + hash-random feature (control) (radar-11 odds)',
     brier: oddsNoiseControlTenFold,
     base_brier: brierBase,
   });
@@ -2024,7 +2060,7 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
         : 'inverted: older protocols with no token are holdouts, so the age share is inverted',
     quintiles,
     logistic: {
-      method: 'mean of two fitted logistics (radar-10 odds)',
+      method: 'mean of two fitted logistics (radar-11 odds)',
       components: [
         {
           name: 'age-bin share',
@@ -2059,20 +2095,21 @@ export function fitModel(snapshot: Snapshot): { model: ModelConstants; fit: Mode
     },
   };
   // Bootstrap: 200 refits on resampled peers, fixed seed, so the numbers are the same every run.
-  // Radar-10 refits the INTERCEPT at the fixed shipped exponent 0.53 — the slope is constant
-  // 0.53 in every sample, so slope_p10/p50/p90 are all 0.53 by construction and the refits
-  // move the intercept only. The refitted (intercept, slope) pairs are kept: the board
-  // re-ranks every row under each refit, so each row carries its P10–P90 rank range.
+  // Each refit is a free-slope OLS fit (intercept AND slope): refitting the intercept alone at
+  // the shipped 0.53 exponent would scale every row by the same factor and give every row a
+  // zero-width rank range. The shipped exponent stays 0.53; the refits measure how much the
+  // ranking moves when the slope is allowed to move (slope P10-P90 about 0.41-0.64). The pairs
+  // are kept: the board re-ranks every row under each refit for its P10–P90 rank range.
   const rng = mulberry32(0x5eed);
   const bootSlopes: number[] = [];
   const bootIntercepts: number[] = [];
   const bootSamples: { intercept: number; slope: number }[] = [];
   for (let i = 0; i < 200; i++) {
     const sample = Array.from({ length: peers.length }, () => peers[Math.floor(rng() * peers.length)]!);
-    const f = {
-      intercept: mean(sample.map((p) => Math.log(p.mcap_usd!) - SHIPPED_TVL_EXPONENT * Math.log(p.tvl_usd))),
-      slope: SHIPPED_TVL_EXPONENT,
-    };
+    const f = olsSlopeIntercept(
+      sample.map((p) => Math.log(p.tvl_usd)),
+      sample.map((p) => Math.log(p.mcap_usd!)),
+    );
     bootSlopes.push(f.slope);
     bootIntercepts.push(f.intercept);
     bootSamples.push({ intercept: round4(f.intercept), slope: round4(f.slope) });
@@ -2462,6 +2499,24 @@ function chainOf(p: SnapshotProtocol): string {
   return p.chains.length > 0 ? p.chains[0]! : 'its main chain';
 }
 
+/** The cheapest chain a protocol runs on, by gasPerTx (ties keep snapshot order): the chain a
+ * farmer would actually use, so the plan is priced there and says so. */
+export function cheapestChain(p: SnapshotProtocol): string {
+  let best = chainOf(p);
+  for (const c of p.chains) if (gasPerTx(c) < gasPerTx(best)) best = c;
+  return best;
+}
+
+/** Visible caveat tags for a ranked row, from its category and record — never its name. */
+export function tagsFor(p: SnapshotProtocol, age: number | null): string[] {
+  const tags: string[] = [];
+  if (p.category === 'Chain') tags.push('own-chain');
+  if (p.category === 'Restaking' || p.category === 'Staking Pool' || p.category === 'Cross Chain Bridge')
+    tags.push('service-can-launch');
+  if (age === null) tags.push('age-unknown');
+  return tags;
+}
+
 /** How much capital one farm position needs, from the protocol's own TVL. */
 function capitalFor(p: SnapshotProtocol): number {
   if (p.tvl_usd >= 5_000_000_000) return 250;
@@ -2513,9 +2568,9 @@ export function gasPerTx(chain: string): number {
 }
 
 /**
- * A protocol's farm verdict, costed, in four tiers. Gas is the plan's transactions at the chain's
- * usual price: one transaction to set up the wallet, the setup itself (two transactions, four for
- * a large position), one for the second qualifying action, and one a week; hours are the plan's
+ * A protocol's farm verdict, costed, in four tiers. Gas is the plan's transactions at the cheapest
+ * chain's usual price: one transaction to set up the wallet, the setup itself (two transactions,
+ * four for a large position), one for the second qualifying action, one a week, and one to withdraw; hours are the plan's
  * minutes. Expected value assumes one farming wallet receives 0.001% of the implied value — the
  * implied value already carries the launch odds, so the odds are not multiplied in twice — and
  * the farmer's time is valued at $10 an hour. Radar-7 halved the share to 0.0005% on a
@@ -2543,9 +2598,11 @@ export function farmVerdict(
   const capital = capitalOverride ?? capitalFor(p);
   const hold = holdDaysFor(age);
   const weeks = weeksFor(hold);
-  const gas = gasPerTx(chainOf(p));
+  const chain = cheapestChain(p);
+  const gas = gasPerTx(chain);
   const setupGas = (capital >= 150 ? 4 : 2) * gas;
-  const cost = gas + setupGas + gas + gas * weeks;
+  // Wallet setup + setup + second action + weekly actions + one withdrawal transaction.
+  const cost = gas + setupGas + gas + gas * weeks + gas;
   const hours = (65 + 10 * weeks) / 60;
   const ev = implied * 0.00001;
   const lowEv = launchP25 * odds * 0.00001;
@@ -2556,6 +2613,9 @@ export function farmVerdict(
     lowNetPerHour >= 25 ? 'Robust' : netPerHour >= 25 ? 'Farm' : ev - cost > 0 ? 'Thin' : 'Skip';
   return {
     verdict,
+    chain,
+    gas_per_tx_usd: gas,
+    break_even_share_pct: Math.round(((cost + hours * 10) / implied) * 100 * 1e6) / 1e6,
     cost_usd: round4(cost),
     hours: round4(hours),
     ev_usd: round4(ev),
@@ -2578,9 +2638,10 @@ export function farmVerdictStrict(
 ): FarmVerdict {
   const capital = 10000;
   const weeks = 26;
-  const gas = gasPerTx(chainOf(p));
+  const chain = cheapestChain(p);
+  const gas = gasPerTx(chain);
   const setupGas = (capital >= 150 ? 4 : 2) * gas;
-  const cost = gas + setupGas + gas + gas * weeks;
+  const cost = gas + setupGas + gas + gas * weeks + gas;
   const hours = (65 + 10 * weeks) / 60;
   const ev = implied * 0.00001 * 0.93;
   const lowEv = launchP25 * odds * 0.00001 * 0.93;
@@ -2591,6 +2652,9 @@ export function farmVerdictStrict(
     lowNetPerHour >= 25 ? 'Robust' : netPerHour >= 25 ? 'Farm' : ev - cost > 0 ? 'Thin' : 'Skip';
   return {
     verdict,
+    chain,
+    gas_per_tx_usd: gas,
+    break_even_share_pct: Math.round(((cost + hours * 25) / (implied * 0.93)) * 100 * 1e6) / 1e6,
     cost_usd: round4(cost),
     hours: round4(hours),
     ev_usd: round4(ev),
@@ -2691,6 +2755,7 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants, fit: Model
     readiness: readinessOf(s.age, s.growthPct),
     launch_odds: s.odds,
     odds_parts: s.parts,
+    tags: tagsFor(s.p, s.age),
     rank_p10: rankRange(s.p.slug).p10,
     rank_p90: rankRange(s.p.slug).p90,
     farm_verdict: s.verdict,
@@ -2760,12 +2825,12 @@ function secondActionFor(p: SnapshotProtocol, chain: string): string {
 /**
  * A protocol's farm plan: eight steps, each an action with a cost and a time. The plan is derived from
  * the protocol's own record (category, chains, TVL and age), never from a hand-written list of names.
- * Gas is priced per transaction by the protocol's first chain, and the verdict's cost is the same
- * transactions added up: one to set up the wallet, the setup itself, one for the second action,
- * and one a week.
+ * Gas is priced per transaction on the cheapest chain the protocol runs on (named in the
+ * steps), and the verdict's cost is the same transactions added up: one to set up the wallet,
+ * the setup itself, one for the second action, one a week, and one withdrawal.
  */
 export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
-  const chain = chainOf(p);
+  const chain = cheapestChain(p);
   const capital = capitalFor(p);
   const hold = holdDaysFor(age);
   const gas = gasPerTx(chain);
@@ -2779,7 +2844,7 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
       time: '5 minutes',
     },
     {
-      text: `Check ${chain}'s gas price before the first transaction, and set up when the network is quiet: a transaction on ${chain} usually costs about $${gas}.`,
+      text: `Farm on ${chain}, the cheapest chain ${p.name} runs on, and check its gas price before the first transaction: a transaction on ${chain} usually costs about $${gas}.`,
       cost: 'no fee to check',
       time: '5 minutes',
     },
@@ -2809,8 +2874,8 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
       time: '15 minutes',
     },
     {
-      text: `Withdraw in stages, starting with a small amount, and write the wallet, the dates and every transaction in a farm log so you can repeat the position or unwind it.`,
-      cost: `about $${gas} of gas per withdrawal`,
+      text: `Withdraw on ${chain} in stages, starting with a small amount, and write the wallet, the dates and every transaction in a farm log so you can repeat the position or unwind it.`,
+      cost: `about $${gas} of gas for the withdrawal (counted in the verdict)`,
       time: '15 minutes',
     },
   ];
@@ -2969,6 +3034,7 @@ export function radarRow(row: BoardRow): RadarRow {
     maturity_multiplier: row.model.maturity_multiplier,
     launch_odds: row.launch_odds,
     odds_parts: row.odds_parts,
+    tags: row.tags,
     rank_p10: row.rank_p10,
     rank_p90: row.rank_p90,
     farm_verdict: row.farm_verdict,
@@ -3020,7 +3086,7 @@ export function buildRadar(
   // haircut and a $10,000 ticket — the conventions the #5 entry farms under, so the best farm
   // is comparable across entries instead of flattered by the central wage.
   const farmStrictTiers = { Robust: 0, Farm: 0, Thin: 0, Skip: 0 };
-  let farmStrictBest: { slug: string; name: string; net_per_hour_usd: number } | null = null;
+  let farmStrictBest: { slug: string; name: string; net_per_hour_usd: number; net_per_hour_after_carry_usd: number; break_even_share_pct: number } | null = null;
   for (const r of board) {
     const v = farmVerdictStrict(
       snapshot.protocols.find((p) => p.slug === r.slug)!,
@@ -3031,7 +3097,17 @@ export function buildRadar(
     );
     farmStrictTiers[v.verdict]++;
     if (!farmStrictBest || v.net_per_hour_usd > farmStrictBest.net_per_hour_usd) {
-      farmStrictBest = { slug: r.slug, name: r.name, net_per_hour_usd: v.net_per_hour_usd };
+      // Carry: the $10,000 ticket could sit in T-bills at a stated 4%/yr for the 26-week
+      // hold instead of farming; break-even share is the wallet share of implied value at
+      // which the strict plan (gas + $25/h wage + carry, after the 7% haircut) nets zero.
+      const carry = 10000 * 0.04 * (26 / 52);
+      farmStrictBest = {
+        slug: r.slug,
+        name: r.name,
+        net_per_hour_usd: v.net_per_hour_usd,
+        net_per_hour_after_carry_usd: round4(v.net_per_hour_usd - carry / v.hours),
+        break_even_share_pct: Math.round(((v.cost_usd + v.hours * 25 + carry) / (r.implied_value_usd * 0.93)) * 100 * 1e6) / 1e6,
+      };
     }
   }
   const farmStrict = {
@@ -3039,6 +3115,8 @@ export function buildRadar(
     weeks: 26,
     haircut: 0.07,
     ticket_usd: 10000,
+    tbill_rate_annual: 0.04,
+    carry_usd: 200,
     best: farmStrictBest,
     tiers: farmStrictTiers,
   };
