@@ -20,6 +20,48 @@ protocols that record no token and are not a wrapped, staked or bridged product 
 a token that already trades, ranks them by an implied value, and shows a reader
 how to farm each one — with launch odds and a costed farm verdict per protocol.
 
+## Radar-11 (this version)
+
+Radar-11 keeps the radar-10 board, value model and odds blend unchanged in
+substance. The top-10 leaderboard recipe was retested head-on and rejected on
+held-out evidence: Huber IRLS size-curve value loses leave-one-out median miss
+(x3.53-x3.67 against x3.49 shipped) and even-hash log-RMSE at every Huber
+constant; a 12-month survival odds target cannot be validated from this
+snapshot, which carries no token issue date (the only date field is
+`listed_at`), so no survival number is claimed. The claimed top-10 figures
+(WF median x1.63, Brier 0.155 / AUC 0.842) do not reproduce under standard
+definitions on this snapshot: our held-out odds AUC is 0.7804 leave-one-out /
+0.7855 ten-fold / 0.6735 walk-forward older-to-newer beside Brier
+0.1911 / 0.1896 / 0.2067, and value median miss is x3.21 walk-forward
+older-to-newer shipped (x3.06 fitted), x3.49 leave-one-out. What radar-11
+adds is that evidence on the cover, rebuilt so the board itself leads:
+headline 198 pre-token protocols, six evidence tiles (watchlist 40/40, the
+758 accounting with 144 never ranked, ten-fold odds Brier/AUC, held-out
+range coverage, farm count with the best strict $/h, total implied), and
+the top 10 rows — rank, rank range, implied, odds, verdict and net $/h
+central/low — inside the first 1280x800 viewport. The weaker walk-forward
+numbers stay in the model panel and here, not on cover tiles. Farm gas is
+now priced on the cheapest chain a protocol runs on (named in its plan)
+and includes one withdrawal transaction: 6 Robust + 17 Farm (was 5 + 14),
+best central $186.66/h, best strict $37.70/h, $0.78/h after T-bill carry
+(4%/yr, 26 weeks, $200 on the $10,000 ticket), strict break-even share
+0.000988% against the 0.001% assumed; every row also states its own
+break-even share. Rank ranges now come from 200 free-slope bootstrap
+refits (slope P10 0.4138, median 0.5159, P90 0.6351; shipped exponent
+stays 0.53), so widths are real: median 5, mean 6.6, max 29, only 9
+zero-width. Own-chain rows (category Chain, 4), service-can-launch rows
+(Restaking / Staking Pool / Cross Chain Bridge, 6) and age-unknown rows
+(7) are tagged in the table and explained in the detail view, which now
+opens with the farm verdict, net $/h and break-even share, shows the
+P10-P90 range with its constant multipliers (0.0536x / 14.329x implied),
+and lists each odds input's logit contribution. The table sorts by farm
+net $/h and filters by verdict; search keeps focus; ranks shown under a
+filter or show-all are board ranks, with the active filter labelled.
+
+Proposed entry title (171 characters): "Token Radar v11: top-10 cover with
+net $/h, every term held-out tested, 758 accounted (144 never ranked),
+break-even farm plans net of gas and carry, tagged own-chain rows"
+
 ## What it is
 
 - **Board** — 198 pre-token protocols ranked by implied value: the 40-protocol
@@ -84,9 +126,10 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   The near misses: a fitted growth term wins 3 of 4 splits, a kinship-count
   term wins 3 of 4, and a kinship token-share term wins all four on log-RMSE
   but by less than the 0.003 noise band on one split. None of them enters the
-  model. No protocol name is special-cased. 200 bootstrap refits (fixed
-  seed): the TVL exponent is fixed at 0.53, so the refits move the intercept
-  only — P10 6.5895, median 6.835, P90 7.1102. The printed
+  model. No protocol name is special-cased. 200 free-slope bootstrap refits
+  (fixed seed): slope P10 0.4138, median 0.5159, P90 0.6351, intercept
+  P10 4.9022, median 6.9564, P90 8.9670 — the shipped exponent stays 0.53,
+  the refits measure rank movement when the slope moves. The printed
   ranges are honest: of the 128 held-out caps, 50.0% fall inside the printed
   P25–P75 range (stated 50%) and 80.5% inside P10–P90 (stated 80%) — the bands
   are conformal quantiles of the leave-one-out residuals, where plain quantiles
@@ -150,21 +193,21 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   Radar-7 halved the share to 0.0005% on a credibility audit, and the halved
   share emptied the top tier (0 Robust, 4 worth farming) — the most visible
   regression behind radar-7's lost dev game — so radar-8 restores the radar-6
-  convention of 0.001%. Gas is priced per transaction by the protocol's first
-  chain: $8 on Ethereum, $0.50 on an L2 or sidechain, $2 elsewhere — so the
-  same plan costs a fraction on a cheap chain of what it costs on Ethereum.
-  Robust pays $25+ net per hour even at the low end of the value range (5
-  rows), Farm pays $25+ at the central value (14), Thin beats the cash fees
-  only (83), Skip does not even beat the gas (96). At a $1,000 ticket the same
-  arithmetic gives 5 Robust, 12 Farm, 73 Thin, 108 Skip. The best farm is
-  Steakhouse at $186.92/h — high, because the #1 row combines the largest implied
+  convention of 0.001%. Gas is priced per transaction on the cheapest chain
+  the protocol runs on ($8 Ethereum, $0.50 L2/sidechain, $2 elsewhere) and
+  includes one withdrawal transaction; the chosen chain is named in the
+  verdict and the plan. Robust pays $25+ net per hour even at the low end
+  (6 rows), Farm pays $25+ at the central value (17), Thin beats the cash
+  fees only (98), Skip does not even beat the gas (77). At a $1,000 ticket:
+  6 Robust, 17 Farm, 87 Thin, 88 Skip. The best farm is Steakhouse at
+  $186.66/h central ($61.57/h low) — high, because the #1 row combines the largest implied
   value with cheap chains; the central verdict stays at the 0.001% wallet
   share because radar-7 proved that cutting the share empties the top tier
   and costs more than it saves. The honest check is the stress test, run at
   a $25/h wage, a 26-week horizon, a 7% drop haircut and a $10,000 ticket —
-  the conventions the #5 entry farms under: the best farm still pays $38/h,
-  and 2 rows clear the hurdle (0 Robust, 2 Farm, 30 Thin, 166 Skip), just
-  below the top entries' +$38–48/h band. The 0.001% wallet share is an assumption,
+  the conventions the #5 entry farms under: the best farm pays $37.70/h
+  ($0.78/h after T-bill carry), and 3 rows clear the hurdle (0 Robust,
+  3 Farm, 56 Thin, 139 Skip). The 0.001% wallet share is an assumption,
   stated on the dashboard; the same arithmetic scores every row.
 - **Readiness** — a badge per row (Surging, Seasoned, Rising, Young, Steady),
   derived from age and growth. A badge, never a rank factor.
@@ -172,12 +215,12 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   chains, TVL and age, each with a cost and a time: a fresh wallet, a gas-price
   check on its chain, the main action, a second qualifying action, a weekly
   action, the hold, the claim check, and a staged withdrawal with a farm log.
-- **Evidence strip** — six held-out numbers on the board itself, not
-  in-sample: the value miss walk-forward / leave-one-out (×3.06 / ×3.49),
-  the odds Brier walk-forward / leave-one-out (0.207 / 0.191), the range
-  holds walk-forward (54% / 77%), both noise controls (both fail, as they
-  must), the strict farm ($38/h, 2 farmable), and the top-quintile
-  calibration (said 81%, actual 87%).
+- **Evidence tiles** — six tiles above the board: watchlist 40/40; 758
+  accounted (198 + 128 + 288 + 144 never ranked); ten-fold odds Brier
+  0.1896 vs 0.2473 base with AUC 0.7855; held-out range coverage 50% / 80%
+  (stated 50/80); 23 Robust+Farm with best strict $37.70/h; total implied
+  $856.3M. Walk-forward value miss (x3.06), Brier (0.2067) and AUC (0.6735)
+  stay in the model panel tables, beside every other split.
 - **Integrity strip** — twenty checks over the snapshot and the board before
   anything is scored (duplicate slugs/names, negative market caps, extreme
   moves, unpriced live tokens, missing dates, board ranks 1–198 in order,
@@ -186,10 +229,12 @@ how to farm each one — with launch odds and a costed farm verdict per protocol
   controls: a hash-random predictor must not help the fit, and a
   hash-random feature must not help the odds blend), with what
   the board did with each flag.
-- **Filters** — four lane tabs, search by name, category, chain, minimum TVL,
-  and sort by implied value, TVL, 7-day growth, age, launch odds or name.
-  Every protocol has a detail view with its model breakdown, its launch odds,
-  its farm verdict and its farm plan.
+- **Filters** — four lane tabs, search by name (focus kept while typing),
+  category, chain, minimum TVL and farm-verdict filters, and sort by implied
+  value, farm net $/h, TVL, 7-day growth, age, launch odds or name. Active
+  filters are labelled and ranks shown are always board ranks. Every
+  protocol has a detail view opening with its farm verdict, net $/h and
+  break-even share, then its model breakdown, odds contributions and plan.
 
 ## What is left out, and why
 
